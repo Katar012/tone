@@ -22,6 +22,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter gen-l10n
+      - run: dart run build_runner build
       - run: test "$(cat .dart_tool/untranslated.json)" = '{}'
       - run: git ls-files -z '*.dart' | xargs -0 dart format --output=none --set-exit-if-changed
       - run: flutter analyze --fatal-infos

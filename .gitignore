@@ -62,4 +62,5 @@ tone-workouts-*.csv
 .venv/
 __pycache__/
 lib/l10n/app_localizations*.dart
+lib/core/database/tone_database.g.dart
 .media-cache/
