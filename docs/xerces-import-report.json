@@ -1,0 +1,31 @@
+{
+  "actual": {
+    "weeks": 52,
+    "days": 364,
+    "strengthDays": 204,
+    "prescriptions": 1716,
+    "exerciseReferences": 31,
+    "deloadWeeks": [
+      12,
+      20,
+      28,
+      36,
+      44,
+      52
+    ],
+    "start": "2026-12-14",
+    "end": "2027-12-12"
+  },
+  "differences": {
+    "prescriptions": {
+      "expected": 1715,
+      "actual": 1716
+    }
+  },
+  "media": {
+    "animations": 0,
+    "staticReferences": 0,
+    "externalReferences": 31,
+    "missingReferences": 0
+  }
+}
