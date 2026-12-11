@@ -69,9 +69,14 @@ Map<String, WgerExercise> _decode(String raw) {
             );
     }
 
+    final category = switch (item['category']) {
+      final int id => id,
+      {'id': final int id} => id,
+      _ => throw FormatException('Invalid wger category for exercise $id'),
+    };
     final exercise = WgerExercise(
       id,
-      item['category']! as int,
+      category,
       names,
       media('image'),
       media('video'),
