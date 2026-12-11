@@ -128,6 +128,7 @@ class _ExerciseLibraryState extends ConsumerState<ExerciseLibrary> {
                         ),
                         trailing: const ToneIcon('right-arrow', size: 14),
                         onTap: () async {
+                          FocusManager.instance.primaryFocus?.unfocus();
                           final id = await showModalBottomSheet<String>(
                             context: context,
                             showDragHandle: true,
