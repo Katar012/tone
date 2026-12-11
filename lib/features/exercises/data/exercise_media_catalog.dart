@@ -20,7 +20,49 @@ final class VerifiedExerciseVideo extends ExerciseMedia {
   final int bytes;
   static const license = 'CC BY-SA 4.0';
   static const licenseUrl = 'https://creativecommons.org/licenses/by-sa/4.0/';
+
+  WgerMedia get resource => WgerMedia(
+    exercise: exercise,
+    url: url,
+    author: author,
+    licenseId: 2,
+    video: true,
+    bytes: bytes,
+    digest: sha256,
+  );
 }
+
+class WgerMedia {
+  const WgerMedia({
+    required this.exercise,
+    required this.url,
+    required this.author,
+    required this.licenseId,
+    required this.video,
+    this.bytes,
+    this.digest,
+  });
+  final String exercise, url, author;
+  final int licenseId;
+  final bool video;
+  final int? bytes;
+  final String? digest;
+
+  String get license => wgerLicense(licenseId);
+  String get licenseUrl => switch (licenseId) {
+    1 => 'https://creativecommons.org/licenses/by-sa/3.0/',
+    3 => 'https://creativecommons.org/publicdomain/zero/1.0/',
+    4 => 'https://creativecommons.org/licenses/by/4.0/',
+    _ => 'https://creativecommons.org/licenses/by-sa/4.0/',
+  };
+}
+
+String wgerLicense(int id) => switch (id) {
+  1 => 'CC BY-SA 3.0',
+  3 => 'CC0 1.0',
+  4 => 'CC BY 4.0',
+  _ => 'CC BY-SA 4.0',
+};
 
 const remoteExerciseMediaEnabled = bool.fromEnvironment(
   'ENABLE_REMOTE_EXERCISE_MEDIA',

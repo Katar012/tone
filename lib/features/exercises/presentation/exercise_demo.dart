@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -10,14 +11,19 @@ import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/exercise_media_cache.dart';
 import '../data/exercise_media_catalog.dart';
+import '../data/wger_catalog.dart';
 
-class ExerciseDemo extends StatelessWidget {
+class ExerciseDemo extends ConsumerWidget {
   const ExerciseDemo({required this.exerciseId, super.key});
   final String exerciseId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    if (exerciseId.startsWith('wger-')) {
+      final exercise = ref.watch(wgerCatalogProvider).value?[exerciseId];
+      return exercise == null ? const SizedBox.shrink() : WgerDemo(exercise);
+    }
     return switch (exerciseMedia[exerciseId]) {
       LocalExerciseIllustration(:final asset) => Padding(
         padding: const EdgeInsets.only(top: Space.lg),
@@ -36,24 +42,43 @@ class ExerciseDemo extends StatelessWidget {
         ),
       ),
       final VerifiedExerciseVideo video when remoteExerciseMediaEnabled =>
-        _VideoDemo(video),
+        _MediaDemo(video.resource),
       _ => const SizedBox.shrink(),
     };
   }
 }
 
-class _VideoDemo extends ConsumerStatefulWidget {
-  const _VideoDemo(this.video);
-  final VerifiedExerciseVideo video;
+class WgerDemo extends StatelessWidget {
+  const WgerDemo(this.exercise, {super.key});
+  final WgerExercise exercise;
 
   @override
-  ConsumerState<_VideoDemo> createState() => _VideoDemoState();
+  Widget build(BuildContext context) {
+    if (!remoteExerciseMediaEnabled) return const SizedBox.shrink();
+    final media = exercise.video ?? exercise.image;
+    return media == null
+        ? const SizedBox.shrink()
+        : _MediaDemo(
+            media,
+            fallback: exercise.video == null ? null : exercise.image,
+          );
+  }
 }
 
-class _VideoDemoState extends ConsumerState<_VideoDemo> {
+class _MediaDemo extends ConsumerStatefulWidget {
+  const _MediaDemo(this.media, {this.fallback});
+  final WgerMedia media;
+  final WgerMedia? fallback;
+  @override
+  ConsumerState<_MediaDemo> createState() => _MediaDemoState();
+}
+
+class _MediaDemoState extends ConsumerState<_MediaDemo> {
   AppLifecycleListener? lifecycle;
   DownloadLease? download;
   VideoPlayerController? player;
+  File? image;
+  WgerMedia? shownMedia;
   bool unavailable = false;
 
   @override
@@ -82,8 +107,8 @@ class _VideoDemoState extends ConsumerState<_VideoDemo> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final task = ref.read(exerciseMediaCacheProvider).get(widget.video);
+  Future<void> _load(WgerMedia media) async {
+    final task = ref.read(exerciseMediaCacheProvider).get(media);
     setState(() {
       download = task;
       unavailable = false;
@@ -92,6 +117,14 @@ class _VideoDemoState extends ConsumerState<_VideoDemo> {
     try {
       final file = await task.file;
       if (!mounted || download != task) return;
+      if (!media.video) {
+        setState(() {
+          image = file;
+          shownMedia = media;
+          download = null;
+        });
+        return;
+      }
       controller = VideoPlayerController.file(file);
       await controller.initialize();
       await controller.setVolume(0);
@@ -106,6 +139,7 @@ class _VideoDemoState extends ConsumerState<_VideoDemo> {
       final ready = controller;
       setState(() {
         player = ready;
+        shownMedia = media;
         download = null;
       });
       controller = null;
@@ -127,7 +161,7 @@ class _VideoDemoState extends ConsumerState<_VideoDemo> {
     final l10n = AppLocalizations.of(context);
     final controller = player;
     final task = download;
-    if (controller == null) {
+    if (controller == null && image == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -142,10 +176,27 @@ class _VideoDemoState extends ConsumerState<_VideoDemo> {
               child: Text(l10n.cancel),
             ),
           ] else
-            TextButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.play_circle_outline),
-              label: Text(l10n.exerciseDemo),
+            Wrap(
+              children: [
+                TextButton.icon(
+                  onPressed: () => _load(widget.media),
+                  icon: Icon(
+                    widget.media.video
+                        ? Icons.play_circle_outline
+                        : Icons.image_outlined,
+                  ),
+                  label: Text(
+                    widget.media.video
+                        ? l10n.exerciseDemo
+                        : l10n.showReferenceImage,
+                  ),
+                ),
+                if (widget.fallback case final fallback?)
+                  TextButton(
+                    onPressed: () => _load(fallback),
+                    child: Text(l10n.showReferenceImage),
+                  ),
+              ],
             ),
         ],
       );
@@ -154,30 +205,44 @@ class _VideoDemoState extends ConsumerState<_VideoDemo> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: Space.lg),
-        AspectRatio(
-          aspectRatio: controller.value.aspectRatio,
-          child: VideoPlayer(controller),
-        ),
+        if (controller != null)
+          AspectRatio(
+            aspectRatio: controller.value.aspectRatio,
+            child: VideoPlayer(controller),
+          )
+        else
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 220),
+            child: Image.file(
+              image!,
+              fit: BoxFit.contain,
+              semanticLabel: l10n.positionReference,
+              errorBuilder: (_, _, _) => Text(l10n.demoUnavailable),
+            ),
+          ),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            ValueListenableBuilder(
-              valueListenable: controller,
-              builder: (context, playback, _) => IconButton(
-                tooltip: playback.isPlaying ? l10n.pauseDemo : l10n.playDemo,
-                icon: Icon(playback.isPlaying ? Icons.pause : Icons.play_arrow),
-                onPressed: playback.isPlaying
-                    ? controller.pause
-                    : controller.play,
+            if (controller != null)
+              ValueListenableBuilder(
+                valueListenable: controller,
+                builder: (context, playback, _) => IconButton(
+                  tooltip: playback.isPlaying ? l10n.pauseDemo : l10n.playDemo,
+                  icon: Icon(
+                    playback.isPlaying ? Icons.pause : Icons.play_arrow,
+                  ),
+                  onPressed: playback.isPlaying
+                      ? controller.pause
+                      : controller.play,
+                ),
               ),
-            ),
             TextButton(
               onPressed: () => launchUrl(
-                Uri.parse(VerifiedExerciseVideo.licenseUrl),
+                Uri.parse(shownMedia!.licenseUrl),
                 mode: LaunchMode.externalApplication,
               ),
               child: Text(
-                '${widget.video.author} · wger · ${VerifiedExerciseVideo.license}',
+                '${shownMedia!.author} · wger · ${shownMedia!.license}',
               ),
             ),
           ],

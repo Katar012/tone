@@ -42,19 +42,17 @@ class ExerciseMediaCache {
     p.join((await getTemporaryDirectory()).path, 'tone-exercise-media'),
   ).create(recursive: true);
 
-  DownloadLease get(VerifiedExerciseVideo entry) {
+  DownloadLease get(WgerMedia entry) {
     if (_clearing || !remoteExerciseMediaEnabled) {
       return DownloadLease(
         Future<File>.error(const FileSystemException('Cache unavailable')),
         () {},
       );
     }
-    final transfer = _pending.putIfAbsent(entry.exercise, () {
+    final key = '${entry.exercise}-${sha256.convert(entry.url.codeUnits)}';
+    final transfer = _pending.putIfAbsent(key, () {
       final job = _Download();
-      job.file = _get(
-        entry,
-        job,
-      ).whenComplete(() => _pending.remove(entry.exercise));
+      job.file = _get(entry, job, key).whenComplete(() => _pending.remove(key));
       return job;
     });
     transfer.listeners++;
@@ -68,17 +66,20 @@ class ExerciseMediaCache {
     });
   }
 
-  Future<File> _get(VerifiedExerciseVideo entry, _Download job) async {
+  Future<File> _get(WgerMedia entry, _Download job, String key) async {
     final uri = Uri.parse(entry.url);
+    final prefix = entry.video
+        ? '/media/exercise-video/'
+        : '/media/exercise-images/';
     if (uri.scheme != 'https' ||
         uri.host != 'wger.de' ||
-        !uri.path.startsWith('/media/exercise-video/') ||
+        !uri.path.startsWith(prefix) ||
         !RegExp(r'^[a-z0-9-]+$').hasMatch(entry.exercise)) {
       throw const FormatException('Invalid media origin');
     }
     final directory = await _directory();
     final file = File(
-      p.join(directory.path, '${entry.exercise}-${entry.sha256}.mp4'),
+      p.join(directory.path, '$key.${entry.video ? 'mp4' : 'img'}'),
     );
     if (await file.exists()) {
       await file.setLastModified(DateTime.now());
@@ -94,10 +95,17 @@ class ExerciseMediaCache {
       final response = await _client
           .send(request)
           .timeout(const Duration(seconds: 20));
+      final maxBytes = entry.video ? 20 * 1024 * 1024 : 4 * 1024 * 1024;
+      final contentType = response.headers['content-type']?.split(';').first;
+      final types = entry.video
+          ? const {'video/mp4'}
+          : const {'image/jpeg', 'image/png', 'image/webp'};
+      final advertised = response.contentLength;
       if (response.statusCode != 200 ||
-          response.headers['content-type']?.split(';').first != 'video/mp4' ||
-          (response.contentLength != null &&
-              response.contentLength != entry.bytes)) {
+          !types.contains(contentType) ||
+          (advertised != null &&
+              (advertised > maxBytes ||
+                  (entry.bytes != null && advertised != entry.bytes)))) {
         throw const FormatException('Invalid media response');
       }
       final sink = part.openWrite();
@@ -107,7 +115,7 @@ class ExerciseMediaCache {
           const Duration(seconds: 20),
         )) {
           received += bytes.length;
-          if (received > entry.bytes) {
+          if (received > (entry.bytes ?? maxBytes)) {
             throw const FormatException('Media exceeds expected size');
           }
           sink.add(bytes);
@@ -115,9 +123,12 @@ class ExerciseMediaCache {
       } finally {
         await sink.close();
       }
-      if (received != entry.bytes ||
-          (await sha256.bind(part.openRead()).first).toString() !=
-              entry.sha256) {
+      final digest = entry.digest;
+      if (received == 0 ||
+          (entry.bytes != null && received != entry.bytes) ||
+          (digest != null &&
+              (await sha256.bind(part.openRead()).first).toString() !=
+                  digest)) {
         throw const FormatException('Media checksum mismatch');
       }
       if (job.aborted.isCompleted) {
@@ -137,11 +148,12 @@ class ExerciseMediaCache {
     final inactive = <({File file, FileStat stat})>[];
     var size = 0;
     await for (final file in root.list(followLinks: false)) {
-      if (file is! File || !file.path.endsWith('.mp4')) continue;
+      if (file is! File || !{'.mp4', '.img'}.contains(p.extension(file.path)))
+        continue;
       final stat = await file.stat();
       size += stat.size;
       if (!_pending.keys.any(
-        (key) => p.basename(file.path).startsWith('$key-'),
+        (key) => p.basenameWithoutExtension(file.path) == key,
       )) {
         inactive.add((file: file, stat: stat));
       }
