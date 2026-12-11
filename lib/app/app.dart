@@ -4,8 +4,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design_system/components/screen.dart';
+import '../bootstrap/providers.dart';
 import '../design_system/theme/tone_theme.dart';
+import '../features/progress/presentation/progress_screen.dart';
+import '../features/schedule/presentation/schedule_screen.dart';
+import '../features/settings/data/preferences.dart';
+import '../features/settings/presentation/settings_screen.dart';
+import '../features/timer/application/rest_timer.dart';
+import '../features/workout/presentation/workout_screen.dart';
 import '../l10n/app_localizations.dart';
 
 final toneRouterProvider = Provider<GoRouter>((ref) {
@@ -19,9 +25,8 @@ final toneRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/schedule',
-                pageBuilder: (context, state) => NoTransitionPage(
-                  child: _Section(AppLocalizations.of(context).schedule),
-                ),
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: ScheduleScreen()),
               ),
             ],
           ),
@@ -30,7 +35,7 @@ final toneRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/workout',
                 pageBuilder: (context, state) => NoTransitionPage(
-                  child: _Section(AppLocalizations.of(context).workout),
+                  child: WorkoutScreen(day: state.uri.queryParameters['day']),
                 ),
               ),
             ],
@@ -39,9 +44,8 @@ final toneRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/progress',
-                pageBuilder: (context, state) => NoTransitionPage(
-                  child: _Section(AppLocalizations.of(context).progress),
-                ),
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: ProgressScreen()),
               ),
             ],
           ),
@@ -49,7 +53,7 @@ final toneRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const _Settings(),
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );
@@ -61,21 +65,29 @@ class ToneApp extends ConsumerWidget {
   const ToneApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'TONE',
-    routerConfig: ref.watch(toneRouterProvider),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    theme: toneTheme(Brightness.light),
-    darkTheme: toneTheme(Brightness.dark),
-    themeMode: ThemeMode.dark,
-    themeAnimationDuration: Duration.zero,
-    debugShowCheckedModeBanner: false,
-    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-      value: toneOverlays(Theme.of(context).brightness),
-      child: child!,
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(restTimerProvider.notifier);
+    final preferences =
+        ref.watch(preferencesProvider).value ?? const Preferences();
+    return MaterialApp.router(
+      title: 'TONE',
+      routerConfig: ref.watch(toneRouterProvider),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: toneTheme(Brightness.light),
+      darkTheme: toneTheme(Brightness.dark),
+      locale: preferences.language == AppLanguage.system
+          ? null
+          : Locale(preferences.language.name),
+      themeMode: ThemeMode.values.byName(preferences.appearance.name),
+      themeAnimationDuration: Duration.zero,
+      debugShowCheckedModeBanner: false,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: toneOverlays(Theme.of(context).brightness),
+        child: child!,
+      ),
+    );
+  }
 }
 
 class _ToneNavigation extends StatelessWidget {
@@ -148,50 +160,6 @@ class _ToneNavigation extends StatelessWidget {
             }),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => ToneScreen(
-    title: title,
-    body: Center(
-      child: SvgPicture.asset(
-        Theme.of(context).brightness == Brightness.dark
-            ? 'assets/branding/tone_light.svg'
-            : 'assets/branding/tone_dark.svg',
-        width: 100,
-        semanticsLabel: 'TONE',
-      ),
-    ),
-  );
-}
-
-class _Settings extends StatelessWidget {
-  const _Settings();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return ToneScreen(
-      title: l10n.settings,
-      settings: false,
-      body: InsetList(
-        children: [
-          ListTile(
-            title: Text(l10n.attribution),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'TONE',
-              applicationVersion: '0.1.0',
-            ),
-          ),
-        ],
       ),
     );
   }
