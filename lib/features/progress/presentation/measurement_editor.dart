@@ -102,8 +102,9 @@ class _MeasurementEditorState extends ConsumerState<_MeasurementEditor> {
                     firstDate: DateTime(1900),
                     lastDate: DateTime(2200, 12, 31),
                   );
-                  if (mounted && selected != null)
+                  if (mounted && selected != null) {
                     setState(() => date = CalendarDate.fromLocal(selected));
+                  }
                 },
               ),
               for (final metric in visible) _field(metric),

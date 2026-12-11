@@ -65,8 +65,9 @@ class BackupSnapshot {
   });
 
   static BackupSnapshot decode(List<int> bytes) {
-    if (bytes.length > maxBackupBytes)
+    if (bytes.length > maxBackupBytes) {
       throw const FormatException('Backup too large');
+    }
     try {
       final root = jsonDecode(utf8.decode(bytes)) as _Json;
       _expect(
@@ -173,6 +174,7 @@ class BackupSnapshot {
         'appearance' => Appearance.values.any((a) => a.name == value),
         'language' => AppLanguage.values.any((a) => a.name == value),
         'units' => UnitSystem.values.any((a) => a.name == value),
+        'cacheMb' => supportedCacheMb.any((mb) => '$mb' == value),
         'sound' ||
         'vibrate' ||
         'autoRest' => value == 'true' || value == 'false',
@@ -240,8 +242,9 @@ class BackupRepository {
     final plannedById = {for (final plan in plans) plan.id: plan};
     final lastPosition = <String, int>{};
     for (final p in plans) {
-      if (p.position > (lastPosition[p.dayId] ?? 0))
+      if (p.position > (lastPosition[p.dayId] ?? 0)) {
         lastPosition[p.dayId] = p.position;
+      }
     }
     _expect(
       incoming.sessions.every(
@@ -397,8 +400,9 @@ String _csv(List<List<Object?>> rows) {
             if (cell == null) return '';
             var text = cell.toString();
             // Prevent spreadsheet formula interpretation of arbitrary notes.
-            if (RegExp(r'^\s*[=+\-@]|^[\t\r\n]').hasMatch(text))
+            if (RegExp(r'^\s*[=+\-@]|^[\t\r\n]').hasMatch(text)) {
               text = "'$text";
+            }
             return '"${text.replaceAll('"', '""')}"';
           })
           .join(','),

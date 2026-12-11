@@ -207,8 +207,9 @@ class _Measurements extends ConsumerWidget {
       error: (_, _) => EmptyState(l10n.couldNotLoad),
       data: (rows) {
         final points = _points(rows);
-        if (points.isEmpty)
+        if (points.isEmpty) {
           return ListView(children: [EmptyState(l10n.noMeasurements)]);
+        }
         final current =
             points.where((p) => p.entry.record.id == selected).firstOrNull ??
             points.last;
@@ -326,8 +327,9 @@ class _LinePanel extends StatelessWidget {
                 handleBuiltInTouches: false,
                 touchCallback: (event, response) {
                   final hit = response?.lineBarSpots?.firstOrNull;
-                  if (event.isInterestedForInteractions && hit != null)
+                  if (event.isInterestedForInteractions && hit != null) {
                     onSelect(daily[hit.spotIndex].entry.record.id);
+                  }
                 },
               ),
               lineBarsData: [
@@ -411,6 +413,10 @@ class _Training extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final history = ref.watch(trainingHistoryProvider(exercise));
+    final offset = ref.watch(calendarProvider).value?.offset ?? 0;
+    final planned = ref
+        .watch(weeklyPlannedProvider((exercise: exercise, offset: offset)))
+        .value;
     return history.when(
       loading: () => const ToneLoading(),
       error: (_, _) => EmptyState(l10n.couldNotLoad),
@@ -421,8 +427,9 @@ class _Training extends ConsumerWidget {
               (d) => range.includes(CalendarDate.parse(d.session.date), today),
             )
             .toList();
-        if (entries.isEmpty)
+        if (entries.isEmpty) {
           return ListView(children: [EmptyState(l10n.noWorkouts)]);
+        }
         final dates = DateFormat.yMMMd(l10n.localeName);
         final weeks = <CalendarDate, ({int planned, int done})>{};
         for (final entry in entries.reversed) {
@@ -430,7 +437,9 @@ class _Training extends ConsumerWidget {
           final monday = date.add(1 - date.weekday);
           final current = weeks[monday];
           weeks[monday] = (
-            planned: (current?.planned ?? 0) + entry.planned,
+            planned:
+                planned?[monday.iso] ??
+                ((current?.planned ?? 0) + entry.planned),
             done: (current?.done ?? 0) + entry.done,
           );
         }
@@ -447,6 +456,14 @@ class _Training extends ConsumerWidget {
                   range.includes(CalendarDate.parse(row.session.date), today),
             )
             .toList();
+        final comparison = logs == null ? null : comparableReps(logs);
+        final completed = entries
+            .where(
+              (entry) =>
+                  entry.planned > 0 &&
+                  entry.session.status == SessionStatus.completed,
+            )
+            .length;
         return ListView.builder(
           itemCount: (logs?.length ?? entries.length) + 1,
           itemBuilder: (context, index) {
@@ -463,6 +480,14 @@ class _Training extends ConsumerWidget {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   Text(selected.format(dates)),
+                  if (exercise == null) Text(l10n.completedWorkouts(completed)),
+                  if (comparison != null)
+                    Text(
+                      l10n.comparableReps(
+                        comparison.previous,
+                        comparison.current,
+                      ),
+                    ),
                   if (weeks.values.any((v) => v.planned != 0))
                     SizedBox(
                       height: 140,
@@ -481,8 +506,9 @@ class _Training extends ConsumerWidget {
                             touchCallback: (event, response) {
                               final spot = response?.spot;
                               if (event.isInterestedForInteractions &&
-                                  spot != null)
+                                  spot != null) {
                                 onSelect(chartWeeks[spot.touchedBarGroupIndex]);
+                              }
                             },
                           ),
                           barGroups: [
@@ -515,8 +541,9 @@ class _Training extends ConsumerWidget {
                 ],
               );
             }
-            if (logs != null)
+            if (logs != null) {
               return _HistoricalSetRow(logs[index - 1], dates, units);
+            }
             final entry = entries[index - 1];
             return ListTile(
               title: Text(activityLabel(l10n, entry.day.activity)),
@@ -547,12 +574,18 @@ class _HistoricalSetRow extends StatelessWidget {
         ? null
         : LoadKind.values.byName(log.loadKind!);
     final unit = MeasurementUnit.mass;
+    final volume = setVolume(entry);
     final values = [
       if (log.reps case final reps?) '$reps ${l10n.reps}',
       if (log.seconds case final seconds?) l10n.secondsValue('$seconds'),
       if (log.kg case final load?)
         '${displayNumber(unit.display(load, units), l10n.localeName)} ${unit.symbol(units)}',
       if (kind != null) loadKindLabel(l10n, kind),
+      if (volume != null)
+        l10n.setVolume(
+          displayNumber(unit.display(volume, units), l10n.localeName),
+          unit.symbol(units),
+        ),
     ];
     return ListTile(
       title: Text(

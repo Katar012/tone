@@ -9,10 +9,13 @@ import '../../../design_system/components/screen.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../backup/presentation/backup_settings.dart';
+import '../../exercises/data/exercise_media_cache.dart';
+import '../../exercises/data/exercise_media_catalog.dart';
 import '../../schedule/data/program_repository.dart';
 import '../../schedule/presentation/schedule_screen.dart';
 import '../../timer/data/rest_alerts.dart';
 import '../../timer/presentation/rest_timer_panel.dart';
+import '../data/preferences.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -116,8 +119,9 @@ class SettingsScreen extends ConsumerWidget {
                   prefs.defaultRest ?? 60,
                   allowDefault: true,
                 );
-                if (seconds != null && context.mounted)
+                if (seconds != null && context.mounted) {
                   await update('defaultRest', seconds == 0 ? null : '$seconds');
+                }
               },
             ),
             ListTile(
@@ -133,6 +137,35 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
             const BackupSettings(),
+            if (remoteExerciseMediaEnabled) ...[
+              _SettingChoice(
+                label: l10n.cacheLimit,
+                value: '${prefs.cacheMb}',
+                options: {
+                  for (final size in supportedCacheMb) '$size': '$size MB',
+                },
+                onChanged: (value) async {
+                  await update('cacheMb', value);
+                  if (context.mounted) {
+                    await saveAction(
+                      context,
+                      ref.read(exerciseMediaCacheProvider).trim,
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                title: Text(l10n.clearCache),
+                onTap: () async {
+                  await saveAction(context, () async {
+                    await ref.read(exerciseMediaCacheProvider).clear();
+                    if (context.mounted) {
+                      showMessage(context, l10n.cacheCleared);
+                    }
+                  });
+                },
+              ),
+            ],
             const SizedBox(height: Space.xl),
             Text(l10n.about, style: Theme.of(context).textTheme.titleMedium),
             ListTile(

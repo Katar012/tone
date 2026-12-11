@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../bootstrap/providers.dart';
 import '../../../core/database/tone_database.dart';
 import '../../../core/localization/formatting.dart';
+import '../../exercises/domain/prescription.dart';
 import '../../schedule/domain/calendar_date.dart';
 
 enum Metric {
@@ -62,9 +63,41 @@ final exerciseHistoryProvider = StreamProvider.autoDispose
           ref.watch(progressRepositoryProvider).exerciseHistory(exercise),
     );
 
+final weeklyPlannedProvider = StreamProvider.autoDispose
+    .family<Map<String, int>, ({String? exercise, int offset})>(
+      (ref, query) => ref
+          .watch(progressRepositoryProvider)
+          .weeklyPlanned(query.exercise, query.offset),
+    );
+
 class ProgressRepository {
   const ProgressRepository(this.db);
   final ToneDatabase db;
+
+  Stream<Map<String, int>> weeklyPlanned(String? exercise, int offset) => db
+      .customSelect(
+        '''
+    SELECT date(COALESCE(s.date, date(d.source_date, ?1)), 'weekday 0', '-6 days') AS monday,
+           SUM(p.sets) AS planned
+      FROM planned_exercises p
+      JOIN scheduled_days d ON d.id = p.day_id
+      LEFT JOIN workout_sessions s ON s.day_id = d.id
+     WHERE (?2 IS NULL OR p.exercise_id = ?2)
+     GROUP BY monday
+    ''',
+        variables: [
+          Variable(offset >= 0 ? '+$offset days' : '$offset days'),
+          Variable<String>(exercise),
+        ],
+        readsFrom: {db.plannedExercises, db.scheduledDays, db.workoutSessions},
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final row in rows)
+            row.read<String>('monday'): row.read<int>('planned'),
+        },
+      );
 
   Stream<List<MeasurementEntry>> measurements() {
     final record = db.measurementRecords;
@@ -213,4 +246,53 @@ class ProgressRepository {
           ],
         );
   }
+}
+
+double? setVolume(HistoricalSet entry) {
+  final log = entry.log;
+  final kg = log.kg;
+  final reps = log.reps;
+  if (log.status != SetStatus.completed ||
+      kg == null ||
+      reps == null ||
+      log.loadKind == null) {
+    return null;
+  }
+  final kind = LoadKind.values.byName(log.loadKind!);
+  if (!kind.weighted) return null;
+  final bilateralWeight = kind == LoadKind.dumbbellPerHand ? 2 : 1;
+  final targets = Prescription.fromEncoded(entry.plan.prescription).targets;
+  final repsTarget = targets
+      .where((t) => t.unit == QuantityUnit.reps)
+      .firstOrNull;
+  if (repsTarget == null) return null;
+  final sides = repsTarget.scope == QuantityScope.whole ? 1 : 2;
+  return kg * bilateralWeight * reps * sides;
+}
+
+({int previous, int current})? comparableReps(List<HistoricalSet> newestFirst) {
+  final recorded = newestFirst.where(
+    (r) =>
+        r.log.status == SetStatus.completed &&
+        r.log.reps != null &&
+        (r.log.loadKind == LoadKind.bodyweight.name || r.log.kg != null),
+  );
+  final latest = recorded.firstOrNull;
+  if (latest == null) return null;
+  bool matches(HistoricalSet row) =>
+      row.log.loadKind == latest.log.loadKind && row.log.kg == latest.log.kg;
+  final other = recorded
+      .where(
+        (r) => r.session.date.compareTo(latest.session.date) < 0 && matches(r),
+      )
+      .firstOrNull;
+  if (other == null) return null;
+  int best(String date) => recorded
+      .where((r) => r.session.date == date && matches(r))
+      .map((r) => r.log.reps!)
+      .reduce((a, b) => a > b ? a : b);
+  return (
+    previous: best(other.session.date),
+    current: best(latest.session.date),
+  );
 }

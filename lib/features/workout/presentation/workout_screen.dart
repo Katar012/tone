@@ -15,6 +15,7 @@ import '../../../design_system/components/screen.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../exercises/domain/prescription.dart';
+import '../../exercises/presentation/exercise_demo.dart';
 import '../../schedule/data/program_repository.dart';
 import '../../schedule/domain/calendar_date.dart';
 import '../../schedule/presentation/schedule_screen.dart';
@@ -41,12 +42,13 @@ class WorkoutScreen extends ConsumerWidget {
           final active = ref.watch(activeWorkoutProvider);
           if (day == null && active.isLoading) return const ToneLoading();
           final selected = day ?? active.value?.dayId;
-          if (selected != null)
+          if (selected != null) {
             return _WorkoutDay(
               key: ValueKey(selected),
               id: selected,
               offset: dates.offset,
             );
+          }
           final today = CalendarDate.fromLocal(DateTime.now());
           final days = ref.watch(
             scheduleRangeProvider((
@@ -118,8 +120,9 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
     if (activity.hasError || plans.hasError || logs.hasError) {
       return Center(child: EmptyState(l10n.couldNotLoad));
     }
-    if (activity.isLoading || plans.isLoading || logs.isLoading)
+    if (activity.isLoading || plans.isLoading || logs.isLoading) {
       return const ToneLoading();
+    }
     final entry = activity.value;
     final exercises = plans.requireValue;
     if (entry == null) return InsetList(children: [EmptyState(l10n.noPlan)]);
@@ -291,8 +294,9 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
                     ? null
                     : () => write((repo) async {
                         await repo.skipExercise(exercise.plan);
-                        if (position < exercises.length)
+                        if (position < exercises.length) {
                           await repo.position(widget.id, position + 1);
+                        }
                       }),
                 child: Text(l10n.skipExercise),
               ),
@@ -416,6 +420,10 @@ class _PrescriptionPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(exercise.text.name, style: theme.textTheme.headlineSmall),
+        ExerciseDemo(
+          key: ValueKey(exercise.exercise.id),
+          exerciseId: exercise.exercise.id,
+        ),
         const SizedBox(height: Space.lg),
         Wrap(
           spacing: Space.xl,

@@ -7,6 +7,9 @@ enum AppLanguage { system, en, es }
 
 enum UnitSystem { metric, imperial }
 
+const defaultCacheMb = 32;
+const supportedCacheMb = [32, 64, 128];
+
 final class Preferences {
   const Preferences({
     this.appearance = Appearance.dark,
@@ -17,6 +20,7 @@ final class Preferences {
     this.autoRest = false,
     this.defaultRest,
     this.programStart,
+    this.cacheMb = defaultCacheMb,
   });
 
   factory Preferences.fromRows(Iterable<UserSetting> rows) {
@@ -31,6 +35,7 @@ final class Preferences {
       autoRest: data['autoRest'] == 'true',
       defaultRest: int.tryParse(data['defaultRest'] ?? ''),
       programStart: start == null ? null : CalendarDate.parse(start),
+      cacheMb: int.tryParse(data['cacheMb'] ?? '') ?? defaultCacheMb,
     );
   }
 
@@ -39,6 +44,7 @@ final class Preferences {
   final UnitSystem units;
   final bool sound, vibrate, autoRest;
   final int? defaultRest;
+  final int cacheMb;
   final CalendarDate? programStart;
 }
 
