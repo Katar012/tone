@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tone/bootstrap/providers.dart';
@@ -11,6 +13,7 @@ class _TestAlerts extends RestAlerts {
   int scheduled = 0;
   int foregroundCount = 0;
   int cancelled = 0;
+  final completed = Completer<void>();
 
   @override
   Future<bool> schedule(
@@ -30,12 +33,13 @@ class _TestAlerts extends RestAlerts {
   @override
   Future<void> foreground(Preferences preferences) async {
     foregroundCount++;
+    if (!completed.isCompleted) completed.complete();
   }
 }
 
 void main() {
   test(
-    'pauses, adjusts, resumes and completes once when native alerts are denied',
+    'configures before start and keeps a running deadline immutable',
     () async {
       final db = await openDb();
       final alerts = _TestAlerts();
@@ -51,27 +55,30 @@ void main() {
       });
       final timer = container.read(restTimerProvider.notifier);
       const notice = (channel: 'Test', title: 'Done', body: 'Done');
-      await timer.start('xerces:2026-12-14', 30, notice);
+      const day = 'xerces:2026-12-14';
+      await timer.configure(day, 1);
+      expect(container.read(restTimerProvider).value?.mode, RestStatus.idle);
+      expect(alerts.scheduled, 0);
+      await timer.start(day, 30, notice);
       expect(container.read(restTimerProvider).value?.mode, RestStatus.running);
+      final deadline = container.read(restTimerProvider).value?.deadline;
+      await timer.configure(day, 90);
+      await timer.start(day, 90, notice);
+      await timer.reset();
+      expect(container.read(restTimerProvider).value?.deadline, deadline);
       await timer.pause();
       expect(container.read(restTimerProvider).value?.mode, RestStatus.paused);
-      await timer.adjust(15, notice);
-      expect(
-        container.read(restTimerProvider).value!.remainingMs,
-        greaterThan(30000),
-      );
       await timer.resume(notice);
       expect(alerts.scheduled, 2);
-      await timer.adjust(-60, notice);
+      await alerts.completed.future.timeout(const Duration(seconds: 4));
       expect(
         container.read(restTimerProvider).value?.mode,
         RestStatus.completed,
       );
       expect(alerts.foregroundCount, 1);
-      await timer.adjust(-60, notice);
       expect(alerts.foregroundCount, 1);
       await timer.reset();
-      expect(container.read(restTimerProvider).value?.remainingMs, 30000);
+      expect(container.read(restTimerProvider).value?.remainingMs, 1000);
       await timer.skip();
       expect(
         container.read(restTimerProvider).value?.mode,

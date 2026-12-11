@@ -4,18 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tone/app/app.dart';
 import 'package:tone/bootstrap/providers.dart';
 
-import 'program_and_storage_test.dart' show openDb;
+import 'package:drift/native.dart';
+import 'package:tone/core/database/tone_database.dart';
 
 void main() {
   testWidgets('opens dark and switches among exactly three destinations', (
     tester,
   ) async {
-    final db = (await tester.runAsync(openDb))!;
+    final db = ToneDatabase(NativeDatabase.memory());
     final container = ProviderContainer(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        programReadyProvider.overrideWith((ref) async {}),
-      ],
+      overrides: [databaseProvider.overrideWithValue(db)],
     );
     addTearDown(() async {
       container.dispose();
@@ -29,13 +27,17 @@ void main() {
       Theme.of(tester.element(find.byType(AppBar))).brightness,
       Brightness.dark,
     );
-    await tester.tap(find.text('Workout').last);
+    await tester.tap(find.text('Routine').last);
     await tester.pump();
-    expect(find.text('Workout'), findsNWidgets(2));
-    await tester.tap(find.text('Progress').last);
+    expect(find.text('Routine'), findsNWidgets(2));
+    await tester.tap(find.text('Exercises').last);
     await tester.pump();
-    expect(find.text('Progress'), findsNWidgets(2));
-    await tester.tap(find.byTooltip('Settings').first);
+    expect(find.text('Exercises'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Progress'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Settings'), findsOneWidget);

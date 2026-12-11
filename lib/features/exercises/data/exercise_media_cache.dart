@@ -148,8 +148,9 @@ class ExerciseMediaCache {
     final inactive = <({File file, FileStat stat})>[];
     var size = 0;
     await for (final file in root.list(followLinks: false)) {
-      if (file is! File || !{'.mp4', '.img'}.contains(p.extension(file.path)))
+      if (file is! File || !{'.mp4', '.img'}.contains(p.extension(file.path))) {
         continue;
+      }
       final stat = await file.stat();
       size += stat.size;
       if (!_pending.keys.any(

@@ -148,11 +148,10 @@ void main() {
       ),
       throwsFormatException,
     );
-    final bad = BackupSnapshot.decode(
-      exported.replaceFirst('"xerces":1', '"xerces":2').codeUnits,
-    );
-    await expectLater(
-      restore.restore(bad, RestoreMode.replace, rollback: rollback),
+    expect(
+      () => BackupSnapshot.decode(
+        exported.replaceFirst('"xerces":1', '"xerces":2').codeUnits,
+      ),
       throwsFormatException,
     );
     await expectLater(
@@ -167,6 +166,73 @@ void main() {
     );
     expect((await restore.snapshot()).visibleMeasurementCount, 0);
     expect(await repository.measurementCsv(), contains("\"'=test\""));
+  });
+
+  test('fresh calendar stays blank; custom exercises, tags and logs travel in a backup', () async {
+    final db = ToneDatabase(NativeDatabase.memory());
+    final restored = ToneDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    addTearDown(restored.close);
+    final repo = ProgramRepository(db);
+    expect(await repo.watchProgram().first, isNull);
+    expect(await repo.activities(first, first.add(1), 0).first, isEmpty);
+    final id = await repo.addCustomExercise(
+      date: first,
+      exerciseId: 'wger-272',
+      source: 'https://wger.de/en/exercise/272/view/',
+      english: 'Hammer Curls',
+      spanish: 'Curl martillo',
+      sets: 2,
+      reps: 12,
+      perSide: true,
+    );
+    await repo.setTag(first, 'Arms');
+    final plan = (await repo.exercises(id, 'es').first).single;
+    final workout = WorkoutRepository(db);
+    await workout.start(id, first);
+    await workout.logSet(plan.plan, 1, SetStatus.completed);
+
+    final backup = BackupSnapshot.decode(
+      (await BackupRepository(db).snapshot()).encode().codeUnits,
+    );
+    await BackupRepository(restored)
+        .restore(backup, RestoreMode.merge, rollback: (_) async {});
+    await BackupRepository(restored)
+        .restore(backup, RestoreMode.merge, rollback: (_) async {});
+    final other = ProgramRepository(restored);
+    expect(await other.tags().first, {first.iso: 'Arms'});
+    expect(
+      (await other.activities(first, first, 11).first)[first.iso]
+          ?.single
+          .day
+          .id,
+      id,
+    );
+    expect(
+      (await other.exercises(id, 'es').first).single.text.name,
+      'Curl martillo',
+    );
+    expect(
+      (await WorkoutRepository(restored).sets(id).first).single.status,
+      SetStatus.completed,
+    );
+    expect(await other.watchProgram().first, isNull);
+  });
+
+  test('v1 database upgrades without losing an imported plan', () async {
+    final directory = await Directory.systemTemp.createTemp('tone-migration-');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/app.sqlite');
+    final old = await openDb(file: file);
+    await old.customStatement('DROP TABLE calendar_tags');
+    await old.customStatement('PRAGMA user_version = 1');
+    await old.close();
+    final current = ToneDatabase(NativeDatabase(file));
+    addTearDown(current.close);
+    final repo = ProgramRepository(current);
+    expect((await repo.program()).id, 'xerces');
+    await repo.setTag(first, 'New tag');
+    expect((await repo.tags().first)[first.iso], 'New tag');
   });
 
   test('civil dates are stable across spring and fall DST boundaries', () {

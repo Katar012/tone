@@ -15,6 +15,7 @@ String activityLabel(AppLocalizations l10n, String code) => switch (code) {
   'Recovery' => l10n.recovery,
   'Walk' => l10n.walk,
   'Rest' => l10n.restDay,
+  'Custom' => l10n.routine,
   _ => code,
 };
 

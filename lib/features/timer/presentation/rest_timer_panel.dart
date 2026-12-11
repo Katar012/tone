@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/tone_database.dart';
 import '../../../design_system/components/feedback.dart';
+import '../../../design_system/components/tone_icon.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/rest_timer.dart';
@@ -34,10 +35,13 @@ class RestTimerPanel extends ConsumerWidget {
     final timer = current?.dayId == day ? current : null;
     final mode = timer?.mode ?? RestStatus.idle;
     final controller = ref.read(restTimerProvider.notifier);
-    final configured = mode == RestStatus.idle && timer != null
-        ? timer.configuredSeconds
-        : defaultSeconds;
-    final canAdjust = mode == RestStatus.paused || mode == RestStatus.running;
+    final configured = timer?.configuredSeconds ?? defaultSeconds;
+    final otherRunning = timer == null && current?.mode == RestStatus.running;
+    final canEdit =
+        !snapshot.isLoading &&
+        !otherRunning &&
+        mode != RestStatus.running &&
+        mode != RestStatus.paused;
     final notice = restNotice(l10n);
 
     return Container(
@@ -50,44 +54,69 @@ class RestTimerPanel extends ConsumerWidget {
       child: Column(
         children: [
           Text(l10n.timer, style: Theme.of(context).textTheme.labelMedium),
-          TextButton(
-            onPressed: snapshot.isLoading
-                ? null
-                : () async {
-                    final value = await pickRestSeconds(
-                      context,
-                      timer?.configuredSeconds ?? defaultSeconds,
-                    );
-                    if (value != null && context.mounted) {
-                      await saveAction(
-                        context,
-                        () => controller.start(day, value, notice),
-                      );
-                    }
-                  },
-            child: _Countdown(timer: timer, idleSeconds: configured),
-          ),
-          if (mode == RestStatus.completed) Text(l10n.timerDone),
-          Wrap(
-            alignment: WrapAlignment.center,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
                 tooltip: l10n.timerSubtract,
-                onPressed: canAdjust
+                onPressed: canEdit
                     ? () => saveAction(
                         context,
-                        () => controller.adjust(-15, notice),
+                        () => controller.configure(day, configured - 15),
                       )
                     : null,
-                icon: const Icon(Icons.remove),
+                icon: ToneIcon(
+                  'minus',
+                  size: 20,
+                  color: canEdit ? null : Theme.of(context).disabledColor,
+                ),
               ),
+              Flexible(
+                child: TextButton(
+                  onPressed: canEdit
+                      ? () async {
+                          final value = await pickRestSeconds(
+                            context,
+                            configured,
+                          );
+                          if (value != null && context.mounted) {
+                            await saveAction(
+                              context,
+                              () => controller.configure(day, value),
+                            );
+                          }
+                        }
+                      : null,
+                  child: _Countdown(timer: timer, idleSeconds: configured),
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.timerAdd,
+                onPressed: canEdit
+                    ? () => saveAction(
+                        context,
+                        () => controller.configure(day, configured + 15),
+                      )
+                    : null,
+                icon: ToneIcon(
+                  'plus',
+                  size: 20,
+                  color: canEdit ? null : Theme.of(context).disabledColor,
+                ),
+              ),
+            ],
+          ),
+          if (mode == RestStatus.completed) Text(l10n.timerDone),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
               IconButton(
                 tooltip: switch (mode) {
                   RestStatus.running => l10n.timerPause,
                   RestStatus.paused => l10n.timerResume,
                   _ => l10n.timerStart,
                 },
-                onPressed: snapshot.isLoading
+                onPressed: snapshot.isLoading || otherRunning
                     ? null
                     : () => saveAction(context, switch (mode) {
                         RestStatus.running => controller.pause,
@@ -99,28 +128,11 @@ class RestTimerPanel extends ConsumerWidget {
                 ),
               ),
               IconButton(
-                tooltip: l10n.timerAdd,
-                onPressed: canAdjust
-                    ? () => saveAction(
-                        context,
-                        () => controller.adjust(15, notice),
-                      )
-                    : null,
-                icon: const Icon(Icons.add),
-              ),
-              IconButton(
                 tooltip: l10n.timerReset,
-                onPressed: timer == null
+                onPressed: timer == null || mode == RestStatus.running
                     ? null
                     : () => saveAction(context, controller.reset),
                 icon: const Icon(Icons.restart_alt),
-              ),
-              IconButton(
-                tooltip: l10n.timerSkip,
-                onPressed: canAdjust
-                    ? () => saveAction(context, () => controller.skip(day: day))
-                    : null,
-                icon: const Icon(Icons.skip_next),
               ),
             ],
           ),
@@ -222,8 +234,9 @@ Future<int?> pickRestSeconds(
         ),
         FilledButton(
           onPressed: () {
-            if (key.currentState!.validate())
+            if (key.currentState!.validate()) {
               Navigator.pop(context, int.parse(text.trim()));
+            }
           },
           child: Text(l10n.save),
         ),

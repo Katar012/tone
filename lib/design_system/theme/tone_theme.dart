@@ -24,6 +24,9 @@ class ToneColors extends ThemeExtension<ToneColors> {
   });
 
   final Color secondaryBackground, raised, muted, positive, chart, grid;
+  static const brandYellow = Color(0xFFFBC503);
+  Color get calendarAccent =>
+      chart.computeLuminance() > 0.5 ? brandYellow : const Color(0xFF795900);
 
   static const dark = ToneColors(
     secondaryBackground: Color(0xFF101011),

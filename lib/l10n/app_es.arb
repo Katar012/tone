@@ -38,6 +38,8 @@
   "chooseDate": "Elegir fecha",
   "previousWeek": "Semana anterior",
   "nextWeek": "Semana siguiente",
+  "previousMonth": "Mes anterior",
+  "nextMonth": "Mes siguiente",
   "week": "Semana {number}",
   "exerciseCount": "{count, plural, =1{1 ejercicio} other{{count} ejercicios}}",
   "exercisePosition": "{position} de {total}",

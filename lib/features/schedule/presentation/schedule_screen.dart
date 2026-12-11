@@ -3,10 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../bootstrap/providers.dart';
 import '../../../core/database/tone_database.dart';
 import '../../../core/localization/formatting.dart';
+import '../../../design_system/components/feedback.dart';
 import '../../../design_system/components/screen.dart';
+import '../../../design_system/components/tone_icon.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../exercises/domain/prescription.dart';
@@ -25,42 +26,46 @@ String statusLabel(AppLocalizations l10n, SessionStatus? status) =>
 void openWorkout(BuildContext context, String day) =>
     context.go(Uri(path: '/workout', queryParameters: {'day': day}).toString());
 
-class ScheduleScreen extends ConsumerStatefulWidget {
+bool isRoutine(ScheduledActivity entry) => !const {
+  'Mobility',
+  'Recovery',
+  'Walk',
+  'Rest',
+}.contains(entry.day.activity);
+
+class ScheduleScreen extends ConsumerWidget {
   const ScheduleScreen({super.key});
 
   @override
-  ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
-}
-
-class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
-  CalendarDate? selection;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final today = CalendarDate.fromLocal(DateTime.now());
-    final selected = selection ?? today;
+    final selected = ref.watch(selectedDateProvider);
     final calendar = ref.watch(calendarProvider);
+    final tags =
+        ref.watch(calendarTagsProvider).value ?? const <String, String>{};
+    final today = CalendarDate.fromLocal(DateTime.now());
+    final month = CalendarDate(selected.year, selected.month, 1);
+    final nextMonth = CalendarDate(selected.year, selected.month + 1, 1);
+    final first = month.add(1 - month.weekday);
+    final weekCount = (nextMonth.daysSince(first) + 6) ~/ 7;
+    void select(CalendarDate date) =>
+        ref.read(selectedDateProvider.notifier).select(date);
     return ToneScreen(
-      title: l10n.schedule,
+      title: l10n.calendar,
+      settings: false,
       body: calendar.when(
         loading: () => const ToneLoading(),
-        error: (error, stack) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(programReadyProvider),
-            child: Text(l10n.retry),
-          ),
-        ),
-        data: (dates) {
-          final first = selected.add(1 - selected.weekday);
-          final week = ref.watch(
+        error: (_, _) => Center(child: EmptyState(l10n.couldNotLoad)),
+        data: (program) {
+          final range = ref.watch(
             scheduleRangeProvider((
               first: first,
-              last: first.add(6),
-              offset: dates.offset,
+              last: first.add(weekCount * 7 - 1),
+              offset: program.offset,
             )),
           );
-          final weekData = week.value;
+          final all = range.value ?? const <String, List<ScheduledActivity>>{};
+          final selectedEntries = all[selected.iso] ?? const [];
           return InsetList(
             children: [
               Row(
@@ -72,47 +77,95 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: l10n.previousWeek,
+                    tooltip: l10n.previousMonth,
                     onPressed: () =>
-                        setState(() => selection = selected.add(-7)),
-                    icon: const Icon(Icons.chevron_left),
+                        select(CalendarDate(month.year, month.month - 1, 1)),
+                    icon: const ToneIcon('left-arrow', size: 18),
                   ),
                   IconButton(
-                    tooltip: l10n.nextWeek,
-                    onPressed: () =>
-                        setState(() => selection = selected.add(7)),
-                    icon: const Icon(Icons.chevron_right),
+                    tooltip: l10n.nextMonth,
+                    onPressed: () => select(nextMonth),
+                    icon: const ToneIcon('right-arrow', size: 18),
                   ),
                   IconButton(
                     tooltip: l10n.chooseDate,
                     onPressed: () async {
-                      final date = await selectCalendarDate(
+                      final picked = await selectCalendarDate(
                         context,
                         selected,
-                        dates,
+                        program,
                       );
-                      if (date != null && mounted)
-                        setState(() => selection = date);
+                      if (picked != null && context.mounted) select(picked);
                     },
-                    icon: const Icon(Icons.calendar_month_outlined),
+                    icon: const ToneIcon('calendar'),
                   ),
                 ],
               ),
-              _DateStrip(
-                first: first,
-                selected: selected,
-                scheduled: weekData ?? const {},
-                onSelect: (day) => setState(() => selection = day),
+              const SizedBox(height: Space.sm),
+              Row(
+                children: [
+                  for (var index = 0; index < 7; index++)
+                    Expanded(
+                      child: Text(
+                        first.add(index).format(DateFormat.E(l10n.localeName)),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ),
+                ],
               ),
+              for (var week = 0; week < weekCount; week++)
+                Row(
+                  children: [
+                    for (var index = 0; index < 7; index++)
+                      Expanded(
+                        child: Builder(
+                          builder: (context) {
+                            final date = first.add(week * 7 + index);
+                            final activities =
+                                all[date.iso] ?? const <ScheduledActivity>[];
+                            final tag =
+                                tags[date.iso] ??
+                                activities
+                                    .where(isRoutine)
+                                    .map(
+                                      (e) =>
+                                          activityLabel(l10n, e.day.activity),
+                                    )
+                                    .firstOrNull;
+                            return _MonthCell(
+                              date: date,
+                              isToday: date == today,
+                              selected: date == selected,
+                              inMonth: date.month == month.month,
+                              tag: tag,
+                              onSelect: () => select(date),
+                              onEdit: () async {
+                                select(date);
+                                await _editTag(
+                                  context,
+                                  ref,
+                                  date,
+                                  tags[date.iso],
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
               Wrap(
-                spacing: Space.xs,
+                alignment: WrapAlignment.center,
                 children: [
                   TextButton(
-                    onPressed: () => setState(() => selection = today),
+                    onPressed: () => select(today),
                     child: Text(l10n.today),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => selection = today.add(1)),
+                    onPressed: () => select(today.add(1)),
                     child: Text(l10n.tomorrow),
                   ),
                   TextButton(
@@ -120,44 +173,110 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       final date = await showModalBottomSheet<CalendarDate>(
                         context: context,
                         showDragHandle: true,
-                        isScrollControlled: true,
                         useSafeArea: true,
                         builder: (_) =>
-                            _Upcoming(first: today, offset: dates.offset),
+                            _Upcoming(first: today, offset: program.offset),
                       );
-                      if (mounted && date != null)
-                        setState(() => selection = date);
+                      if (context.mounted && date != null) select(date);
                     },
                     child: Text(l10n.next52),
                   ),
                 ],
               ),
-              const SizedBox(height: Space.lg),
-              Text(
-                selected.format(DateFormat.MMMMEEEEd(l10n.localeName)),
-                style: Theme.of(context).textTheme.labelLarge,
+              Center(
+                child: IconButton.filledTonal(
+                  tooltip: l10n.addExercise,
+                  onPressed: () => context.go('/exercises'),
+                  icon: const ToneIcon('plus'),
+                ),
               ),
-              const SizedBox(height: Space.sm),
-              if (week.hasError)
-                EmptyState(l10n.couldNotLoad)
-              else if (weekData == null)
-                const ToneLoading()
-              else if (weekData[selected.iso] case final entries?) ...[
-                for (final entry in entries) _DaySummary(entry: entry),
-              ] else ...[
-                EmptyState(l10n.noPlan),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selected.format(DateFormat.MMMMEEEEd(l10n.localeName)),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.editDateTag,
+                    onPressed: () =>
+                        _editTag(context, ref, selected, tags[selected.iso]),
+                    icon: const Icon(Icons.label_outline),
+                  ),
+                ],
+              ),
+              if (tags[selected.iso] case final label?)
+                Text(label, style: Theme.of(context).textTheme.labelLarge),
+              if (range.hasError) EmptyState(l10n.couldNotLoad),
+              for (final entry in selectedEntries)
+                if (entry.day.activity != 'Rest')
+                  _DaySummary(entry: entry, tag: tags[selected.iso]),
+              if (!program.imported && selectedEntries.isEmpty)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () => setState(() => selection = dates.start),
+                    onPressed: () => context.push('/settings'),
+                    child: Text(l10n.importXerces),
+                  ),
+                ),
+              if (program.imported && selected.compareTo(program.start) < 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => select(program.start),
                     child: Text(l10n.jumpToStart),
                   ),
                 ),
-              ],
             ],
           );
         },
       ),
+    );
+  }
+}
+
+Future<void> _editTag(
+  BuildContext context,
+  WidgetRef ref,
+  CalendarDate date,
+  String? label,
+) async {
+  final l10n = AppLocalizations.of(context);
+  var text = label ?? '';
+  final selected = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.editDateTag),
+      content: TextFormField(
+        initialValue: text,
+        autofocus: true,
+        maxLength: 40,
+        decoration: InputDecoration(hintText: l10n.dateTagHint),
+        onChanged: (value) => text = value,
+      ),
+      actions: [
+        if (label != null)
+          TextButton(
+            onPressed: () => Navigator.pop(context, ''),
+            child: Text(l10n.removeTag),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, text),
+          child: Text(l10n.save),
+        ),
+      ],
+    ),
+  );
+  if (selected != null && context.mounted) {
+    await saveAction(
+      context,
+      () => ref.read(programRepositoryProvider).setTag(date, selected),
     );
   }
 }
@@ -167,179 +286,135 @@ Future<CalendarDate?> selectCalendarDate(
   CalendarDate selected,
   ProgramCalendar calendar,
 ) async {
-  final first = DateTime(selected.year - 30);
-  final last = DateTime(selected.year + 30, 12, 31);
   final date = await showDatePicker(
     context: context,
-    firstDate: calendar.start.local.isBefore(first)
-        ? calendar.start.local
-        : first,
-    lastDate: calendar.end.local.isAfter(last) ? calendar.end.local : last,
     initialDate: selected.local,
+    firstDate: DateTime(1900),
+    lastDate: DateTime(2200, 12, 31),
   );
   return date == null ? null : CalendarDate.fromLocal(date);
 }
 
-class _DateStrip extends StatelessWidget {
-  const _DateStrip({
-    required this.first,
+class _MonthCell extends StatelessWidget {
+  const _MonthCell({
+    required this.date,
+    required this.isToday,
     required this.selected,
-    required this.scheduled,
+    required this.inMonth,
+    required this.tag,
     required this.onSelect,
+    required this.onEdit,
   });
-
-  final CalendarDate first, selected;
-  final Map<String, List<ScheduledActivity>> scheduled;
-  final ValueChanged<CalendarDate> onSelect;
+  final CalendarDate date;
+  final bool isToday, selected, inMonth;
+  final String? tag;
+  final VoidCallback onSelect, onEdit;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final minWidth = MediaQuery.textScalerOf(context).scale(16) * 3;
-        final width = constraints.maxWidth / 7 >= minWidth
-            ? constraints.maxWidth / 7
-            : minWidth;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var offset = 0; offset < 7; offset++)
-                Builder(
-                  builder: (context) {
-                    final day = first.add(offset);
-                    final done =
-                        scheduled[day.iso]?.any(
-                          (e) => e.session?.status == SessionStatus.completed,
-                        ) ??
-                        false;
-                    final isSelected = day == selected;
-                    final statuses = scheduled[day.iso]
-                        ?.map((e) => statusLabel(l10n, e.session?.status))
-                        .join(', ');
-                    return SizedBox(
-                      width: width,
-                      child: Semantics(
-                        selected: isSelected,
-                        button: true,
-                        label: [
-                          day.format(DateFormat.yMMMMEEEEd(l10n.localeName)),
-                          ?statuses,
-                        ].join(', '),
-                        onTap: () => onSelect(day),
-                        excludeSemantics: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(Corners.medium),
-                          onTap: () => onSelect(day),
-                          child: Ink(
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? theme.extension<ToneColors>()!.raised
-                                  : null,
-                              borderRadius: BorderRadius.circular(
-                                Corners.medium,
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: Space.sm,
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    day.format(DateFormat.E(l10n.localeName)),
-                                    style: theme.textTheme.labelSmall,
-                                  ),
-                                  const SizedBox(height: Space.xs),
-                                  Text(
-                                    day.format(DateFormat.d(l10n.localeName)),
-                                  ),
-                                  if (done)
-                                    Icon(
-                                      Icons.check,
-                                      size: 12,
-                                      color: theme
-                                          .extension<ToneColors>()!
-                                          .positive,
-                                    )
-                                  else
-                                    const SizedBox(height: 12),
-                                ],
-                              ),
-                            ),
-                          ),
+    final colors = theme.extension<ToneColors>()!;
+    final label = [
+      date.format(DateFormat.yMMMMEEEEd(l10n.localeName)),
+      if (isToday) l10n.today,
+      ?tag,
+    ].join(', ');
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: onSelect,
+      onLongPress: onEdit,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tag ?? l10n.editDateTag,
+        triggerMode: TooltipTriggerMode.manual,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Corners.small),
+          onTap: onSelect,
+          onLongPress: onEdit,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? colors.raised : null,
+              borderRadius: BorderRadius.circular(Corners.small),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${date.day}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: isToday ? FontWeight.w700 : null,
+                      color: inMonth ? null : colors.muted,
+                      decoration: isToday ? TextDecoration.underline : null,
+                    ),
+                  ),
+                  if (tag != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        tag!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 9,
+                          color: colors.calendarAccent,
                         ),
                       ),
-                    );
-                  },
-                ),
-            ],
+                    )
+                  else
+                    const SizedBox(height: 11),
+                ],
+              ),
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 class _DaySummary extends ConsumerWidget {
-  const _DaySummary({required this.entry});
+  const _DaySummary({required this.entry, this.tag});
   final ScheduledActivity entry;
+  final String? tag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final details = activityDetails(l10n, entry.day.activity);
-    final exercises = details == null
-        ? ref.watch(
-            exercisePlansProvider((
-              day: entry.day.id,
-              locale: Localizations.localeOf(context).languageCode,
-            )),
-          )
+    final rows = isRoutine(entry)
+        ? ref
+              .watch(
+                exercisePlansProvider((
+                  day: entry.day.id,
+                  locale: Localizations.localeOf(context).languageCode,
+                )),
+              )
+              .value
         : null;
-    final rows = exercises?.value;
     return Padding(
-      padding: const EdgeInsets.only(bottom: Space.xl, top: Space.sm),
+      padding: const EdgeInsets.only(bottom: Space.lg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            activityLabel(l10n, entry.day.activity),
-            style: theme.textTheme.headlineSmall,
+            tag ?? activityLabel(l10n, entry.day.activity),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: Space.sm),
-          Text(
-            [
-              l10n.week(entry.day.week),
-              phaseLabel(l10n, entry.week.phase),
-              if (entry.week.deload) l10n.deload,
-              if (entry.session != null || details == null)
-                statusLabel(l10n, entry.session?.status),
-            ].join(' · '),
-            style: theme.textTheme.bodySmall,
-          ),
-          if (details != null) ...[
-            const SizedBox(height: Space.lg),
-            if (entry.duration case final duration?)
-              Text(
-                quantityLabel(l10n, duration),
-                style: theme.textTheme.titleLarge,
-              ),
-            Text(details),
-          ],
-          if (rows != null) ...[
-            const SizedBox(height: Space.lg),
-            Text(
-              l10n.exerciseCount(rows.length),
-              style: theme.textTheme.labelMedium,
-            ),
-            for (final row in rows.take(3))
+          if (entry.session case final session?)
+            Text(statusLabel(l10n, session.status)),
+          if (entry.duration case final duration?)
+            Text(quantityLabel(l10n, duration)),
+          if (details != null) Text(details),
+          if (rows != null)
+            for (final row in rows.take(4))
               ListTile(
                 title: Text(row.text.name),
-                trailing: Text(
+                subtitle: Text(
                   l10n.setTarget(
                     row.plan.sets,
                     targetLabel(
@@ -349,18 +424,11 @@ class _DaySummary extends ConsumerWidget {
                   ),
                 ),
               ),
-          ],
-          if (exercises?.hasError ?? false) EmptyState(l10n.couldNotLoad),
-          if (entry.day.activity != 'Rest') ...[
-            const SizedBox(height: Space.lg),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => openWorkout(context, entry.day.id),
-                child: Text(l10n.openWorkout),
-              ),
+          if (isRoutine(entry))
+            FilledButton(
+              onPressed: () => openWorkout(context, entry.day.id),
+              child: Text(l10n.openWorkout),
             ),
-          ],
         ],
       ),
     );
@@ -382,39 +450,30 @@ class _Upcoming extends ConsumerWidget {
         offset: offset,
       )),
     );
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.68,
-      child: Padding(
+    final tags =
+        ref.watch(calendarTagsProvider).value ?? const <String, String>{};
+    return range.when(
+      loading: () => const ToneLoading(),
+      error: (_, _) => EmptyState(l10n.couldNotLoad),
+      data: (days) => ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.next52, style: Theme.of(context).textTheme.titleLarge),
-            Expanded(
-              child: range.when(
-                loading: () => const ToneLoading(),
-                error: (error, stack) => EmptyState(l10n.couldNotLoad),
-                data: (days) => ListView.builder(
-                  itemCount: 53,
-                  itemBuilder: (context, index) {
-                    final date = first.add(index);
-                    final entries = days[date.iso];
-                    final activity = entries
-                        ?.map((e) => activityLabel(l10n, e.day.activity))
-                        .join(' · ');
-                    return ListTile(
-                      title: Text(
-                        date.format(DateFormat.MMMMEEEEd(l10n.localeName)),
-                      ),
-                      subtitle: Text(activity ?? l10n.noPlan),
-                      onTap: () => Navigator.pop(context, date),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
+        itemCount: 53,
+        itemBuilder: (context, index) {
+          final date = first.add(index);
+          final names =
+              days[date.iso]
+                  ?.where((e) => e.day.activity != 'Rest')
+                  .map((e) => activityLabel(l10n, e.day.activity))
+                  .toList() ??
+              [];
+          final tag =
+              tags[date.iso] ?? (names.isEmpty ? null : names.join(' · '));
+          return ListTile(
+            title: Text(date.format(DateFormat.MMMMEEEEd(l10n.localeName))),
+            subtitle: tag == null ? null : Text(tag),
+            onTap: () => Navigator.pop(context, date),
+          );
+        },
       ),
     );
   }

@@ -38,6 +38,8 @@
   "chooseDate": "Choose date",
   "previousWeek": "Previous week",
   "nextWeek": "Next week",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
   "week": "Week {number}",
   "@week": {"placeholders": {"number": {"type": "int"}}},
   "exerciseCount": "{count, plural, =1{1 exercise} other{{count} exercises}}",

@@ -9,7 +9,7 @@ class ToneScreen extends StatelessWidget {
     required this.title,
     required this.body,
     this.actions = const [],
-    this.settings = true,
+    this.settings = false,
     super.key,
   });
 

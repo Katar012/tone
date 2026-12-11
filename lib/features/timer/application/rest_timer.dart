@@ -58,7 +58,12 @@ class RestTimer extends AsyncNotifier<TimerState?> {
     RestNotice notice, {
     String? setKey,
   }) => _queue(() async {
-    final duration = seconds.clamp(1, maxRestSeconds);
+    final current = state.value;
+    if (current?.mode == RestStatus.running) return;
+    final configured = current?.dayId == day && current?.mode == RestStatus.idle
+        ? current!.configuredSeconds
+        : seconds;
+    final duration = configured.clamp(1, maxRestSeconds);
     final now = DateTime.now().toUtc();
     await _schedule(
       TimerState(
@@ -74,6 +79,27 @@ class RestTimer extends AsyncNotifier<TimerState?> {
         nativeAlert: false,
       ),
       notice,
+    );
+  });
+
+  Future<void> configure(String day, int seconds) => _queue(() async {
+    final current = state.value;
+    if (current?.mode == RestStatus.running ||
+        current?.mode == RestStatus.paused) {
+      return;
+    }
+    final duration = seconds.clamp(1, maxRestSeconds);
+    await _alerts.cancel();
+    await _persist(
+      TimerState(
+        id: 1,
+        token: const Uuid().v4(),
+        dayId: day,
+        status: RestStatus.idle.name,
+        configuredSeconds: duration,
+        remainingMs: duration * 1000,
+        nativeAlert: false,
+      ),
     );
   });
 
@@ -104,38 +130,9 @@ class RestTimer extends AsyncNotifier<TimerState?> {
     );
   });
 
-  Future<void> adjust(int seconds, RestNotice notice) => _queue(() async {
-    final timer = state.value;
-    if (timer == null ||
-        (timer.mode != RestStatus.running && timer.mode != RestStatus.paused))
-      return;
-    final remaining =
-        (timer.remaining(DateTime.now()).inMilliseconds + seconds * 1000).clamp(
-          0,
-          maxRestSeconds * 1000,
-        );
-    if (remaining == 0) {
-      await _alerts.cancel();
-      await _persist(_settled(timer, RestStatus.completed));
-      await _alerts.foreground(_preferences);
-    } else if (timer.mode == RestStatus.paused) {
-      await _persist(timer.copyWith(remainingMs: remaining));
-    } else {
-      await _schedule(
-        timer.copyWith(
-          remainingMs: remaining,
-          deadline: Value(
-            DateTime.now().toUtc().add(Duration(milliseconds: remaining)),
-          ),
-        ),
-        notice,
-      );
-    }
-  });
-
   Future<void> reset() => _queue(() async {
     final timer = state.value;
-    if (timer == null) return;
+    if (timer == null || timer.mode == RestStatus.running) return;
     await _alerts.cancel();
     await _persist(
       _settled(

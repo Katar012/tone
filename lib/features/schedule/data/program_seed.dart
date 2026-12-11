@@ -21,8 +21,9 @@ Future<void> seedProgram(
   final program = data['program']! as Json;
   final id = program['id']! as String;
   final version = data['formatVersion']! as int;
-  if (version != 1)
+  if (version != 1) {
     throw const FormatException('Unsupported program seed version');
+  }
 
   await db.transaction(() async {
     final existing = await (db.select(

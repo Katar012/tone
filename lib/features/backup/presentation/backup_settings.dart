@@ -10,7 +10,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../bootstrap/providers.dart';
 import '../../../design_system/components/feedback.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -68,14 +67,15 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
   Future<void> _run(Future<void> Function() action) async {
     setState(() => busy = true);
     try {
-      await ref.read(programReadyProvider.future);
       if (mounted) await action();
     } on FormatException {
-      if (mounted)
+      if (mounted) {
         showMessage(context, AppLocalizations.of(context).invalidBackup);
+      }
     } on Exception {
-      if (mounted)
+      if (mounted) {
         showMessage(context, AppLocalizations.of(context).couldNotSave);
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -133,18 +133,20 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
       allowedExtensions: ['json'],
     );
     if (file == null || !mounted) return;
-    if ((file.lengthSync() ?? 0) > maxBackupBytes)
+    if ((file.lengthSync() ?? 0) > maxBackupBytes) {
       throw const FormatException('Backup too large');
+    }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in file.readAsByteStream()) {
-      if (bytes.length + chunk.length > maxBackupBytes)
+      if (bytes.length + chunk.length > maxBackupBytes) {
         throw const FormatException('Backup too large');
+      }
       bytes.add(chunk);
     }
     final incoming = await compute(BackupSnapshot.decode, bytes.takeBytes());
     if (!mounted) return;
     final repo = ref.read(backupRepositoryProvider);
-    await repo.validateReferences(incoming);
+    await repo.validateReferences(incoming, beforeImport: true);
     if (!mounted) return;
     final mode = await showDialog<RestoreMode>(
       context: context,
@@ -176,11 +178,13 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
           context,
           l10n.confirmReplace,
           action: l10n.replace,
-        ))
+        )) {
       return;
+    }
     if (!mounted) return;
-    if (mode == RestoreMode.replace)
+    if (mode == RestoreMode.replace) {
       await ref.read(restTimerProvider.notifier).skip();
+    }
     await repo.restore(
       incoming,
       mode,

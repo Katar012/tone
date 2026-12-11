@@ -114,13 +114,15 @@ class RestAlerts {
   }
 
   Future<void> cancel() async {
-    if (await _android() != null)
+    if (await _android() != null) {
       await _notifications.cancel(id: _notificationId);
+    }
   }
 
   Future<void> foreground(Preferences preferences) async {
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
+    }
     if (preferences.vibrate) await HapticFeedback.heavyImpact();
     if (preferences.sound) {
       final player = _player ??= AudioPlayer();

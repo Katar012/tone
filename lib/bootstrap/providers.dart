@@ -14,15 +14,14 @@ final databaseProvider = Provider<ToneDatabase>((ref) {
   return db;
 });
 
-final programReadyProvider = FutureProvider<void>((ref) async {
-  final db = ref.watch(databaseProvider);
+Future<void> importXerces(ToneDatabase db) async {
   final contents = await Future.wait([
     rootBundle.loadString('assets/seed/xerces.v1.json'),
     rootBundle.loadString('assets/seed/xerces.es.json'),
   ]);
   final seed = await compute(decodeProgramSeed, contents);
   await seedProgram(db, seed);
-});
+}
 
 final preferenceStoreProvider = Provider(
   (ref) => PreferenceStore(ref.watch(databaseProvider)),

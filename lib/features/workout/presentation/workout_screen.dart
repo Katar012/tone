@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +10,7 @@ import '../../../core/database/tone_database.dart';
 import '../../../core/localization/formatting.dart';
 import '../../../design_system/components/feedback.dart';
 import '../../../design_system/components/screen.dart';
+import '../../../design_system/components/tone_icon.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../exercises/domain/prescription.dart';
@@ -34,7 +33,7 @@ class WorkoutScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final calendar = ref.watch(calendarProvider);
     return ToneScreen(
-      title: l10n.workout,
+      title: l10n.routine,
       body: calendar.when(
         loading: () => const ToneLoading(),
         error: (_, _) => Center(child: EmptyState(l10n.couldNotLoad)),
@@ -49,7 +48,7 @@ class WorkoutScreen extends ConsumerWidget {
               offset: dates.offset,
             );
           }
-          final today = CalendarDate.fromLocal(DateTime.now());
+          final today = ref.watch(selectedDateProvider);
           final days = ref.watch(
             scheduleRangeProvider((
               first: today,
@@ -61,19 +60,22 @@ class WorkoutScreen extends ConsumerWidget {
             loading: () => const ToneLoading(),
             error: (_, _) => Center(child: EmptyState(l10n.couldNotLoad)),
             data: (entries) {
-              final activities = entries[today.iso];
-              return activities == null || activities.isEmpty
+              final activity = entries[today.iso]
+                  ?.where((entry) => entry.day.activity != 'Rest')
+                  .firstOrNull;
+              return activity == null
                   ? InsetList(
                       children: [
-                        EmptyState(l10n.noPlan),
+                        EmptyState(l10n.emptyRoutine),
                         TextButton(
-                          onPressed: () => context.go('/schedule'),
-                          child: Text(l10n.schedule),
+                          onPressed: () => context.go('/exercises'),
+                          child: Text(l10n.addExercise),
                         ),
                       ],
                     )
                   : _WorkoutDay(
-                      id: activities.last.day.id,
+                      key: ValueKey(activity.day.id),
+                      id: activity.day.id,
                       offset: dates.offset,
                     );
             },
@@ -125,12 +127,19 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
     }
     final entry = activity.value;
     final exercises = plans.requireValue;
-    if (entry == null) return InsetList(children: [EmptyState(l10n.noPlan)]);
+    if (entry == null || entry.day.activity == 'Rest') {
+      return InsetList(children: [EmptyState(l10n.emptyRoutine)]);
+    }
 
     final session = entry.session;
     final date = session == null
-        ? CalendarDate.parse(entry.day.sourceDate).add(widget.offset)
+        ? CalendarDate.parse(
+            entry.day.sourceDate,
+          ).add(entry.day.programId == ProgramRepository.id ? widget.offset : 0)
         : CalendarDate.parse(session.date);
+    final tag = ref.watch(
+      calendarTagsProvider.select((state) => state.value?[date.iso]),
+    );
     final active = session?.status == SessionStatus.active;
     final theme = Theme.of(context);
     final position = (session?.position ?? preview).clamp(
@@ -194,7 +203,7 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
           children: [
             Expanded(
               child: Text(
-                activityLabel(l10n, entry.day.activity),
+                tag ?? activityLabel(l10n, entry.day.activity),
                 style: theme.textTheme.titleLarge,
               ),
             ),
@@ -236,7 +245,15 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
         ),
         if (exercise != null) ...[
           const SizedBox(height: Space.xl),
-          _PrescriptionPanel(exercise: exercise, units: units),
+          _PrescriptionPanel(
+            exercise: exercise,
+            previous: position == 1 || busy ? null : () => goTo(position - 1),
+            next: position == exercises.length || busy
+                ? null
+                : () => goTo(position + 1),
+          ),
+          if (session == null || active)
+            RestTimerPanel(day: widget.id, defaultSeconds: restSeconds),
           if (session != null)
             for (var set = 1; set <= exercise.plan.sets; set++)
               _SetRow(
@@ -269,8 +286,6 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
                     : null,
               ),
           const SizedBox(height: Space.md),
-          if (active)
-            RestTimerPanel(day: widget.id, defaultSeconds: restSeconds),
           if (active && nextSet != null)
             FilledButton(
               onPressed: busy
@@ -301,25 +316,6 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
                 child: Text(l10n.skipExercise),
               ),
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: l10n.previousExercise,
-                onPressed: position == 1 || busy
-                    ? null
-                    : () => goTo(position - 1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              IconButton(
-                tooltip: l10n.nextExercise,
-                onPressed: position == exercises.length || busy
-                    ? null
-                    : () => goTo(position + 1),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
         ] else ...[
           const SizedBox(height: Space.lg),
           if (entry.duration case final duration?)
@@ -379,7 +375,6 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
             onPressed: () => openWorkout(context, other.dayId),
             child: Text(l10n.resumeWorkout),
           ),
-        const _ProgramGuidance(),
       ],
     );
   }
@@ -393,9 +388,9 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
 }
 
 class _PrescriptionPanel extends StatelessWidget {
-  const _PrescriptionPanel({required this.exercise, required this.units});
+  const _PrescriptionPanel({required this.exercise, this.previous, this.next});
   final ExercisePlan exercise;
-  final UnitSystem units;
+  final VoidCallback? previous, next;
 
   @override
   Widget build(BuildContext context) {
@@ -419,12 +414,41 @@ class _PrescriptionPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(exercise.text.name, style: theme.textTheme.headlineSmall),
         ExerciseDemo(
           key: ValueKey(exercise.exercise.id),
           exerciseId: exercise.exercise.id,
         ),
         const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            IconButton(
+              tooltip: l10n.previousExercise,
+              onPressed: previous,
+              icon: ToneIcon(
+                'left-arrow',
+                size: 18,
+                color: previous == null ? theme.disabledColor : null,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                exercise.text.name,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
+            IconButton(
+              tooltip: l10n.nextExercise,
+              onPressed: next,
+              icon: ToneIcon(
+                'right-arrow',
+                size: 18,
+                color: next == null ? theme.disabledColor : null,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.md),
         Wrap(
           spacing: Space.xl,
           runSpacing: Space.sm,
@@ -452,19 +476,9 @@ class _PrescriptionPanel extends StatelessWidget {
                 children: [
                   Text(exercise.text.name, style: theme.textTheme.titleLarge),
                   const SizedBox(height: Space.lg),
-                  Text(l10n.technique, style: theme.textTheme.labelLarge),
-                  Text(exercise.text.technique),
-                  const SizedBox(height: Space.lg),
-                  Text(l10n.alternatives, style: theme.textTheme.labelLarge),
-                  Text(exercise.text.alternative),
-                  const SizedBox(height: Space.lg),
-                  Text(l10n.load, style: theme.textTheme.labelLarge),
-                  for (final option in prescription.loadOptions)
-                    Text(_loadOption(l10n, option)),
-                  if (prescription.rir case final rir?) ...[
-                    const SizedBox(height: Space.lg),
-                    Text(l10n.rir, style: theme.textTheme.labelLarge),
-                    Text(quantityLabel(l10n, rir)),
+                  if (exercise.text.technique.isNotEmpty) ...[
+                    Text(l10n.technique, style: theme.textTheme.labelLarge),
+                    Text(exercise.text.technique),
                   ],
                   const SizedBox(height: Space.lg),
                   OutlinedReference(url: exercise.exercise.reference),
@@ -476,19 +490,6 @@ class _PrescriptionPanel extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  String _loadOption(AppLocalizations l10n, LoadOption option) {
-    final label = loadKindLabel(l10n, option.kind);
-    final min = option.minKg;
-    if (min == null) return label;
-    final unit = MeasurementUnit.mass;
-    final converted = displayNumber(unit.display(min, units), l10n.localeName);
-    final max = option.maxKg;
-    final bounds = min == max || max == null
-        ? converted
-        : '$converted–${displayNumber(unit.display(max, units), l10n.localeName)}';
-    return '$label · $bounds ${unit.symbol(units)}';
   }
 }
 
@@ -563,72 +564,6 @@ class _SetRow extends StatelessWidget {
         color: status == SetStatus.completed
             ? Theme.of(context).extension<ToneColors>()!.positive
             : null,
-      ),
-    );
-  }
-}
-
-class _ProgramGuidance extends ConsumerWidget {
-  const _ProgramGuidance();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final program = ref.watch(programProvider).value;
-    if (program == null) return const SizedBox.shrink();
-    return Wrap(
-      children: [
-        TextButton(
-          onPressed: () =>
-              _show(context, program, 'progression', l10n.progression),
-          child: Text(l10n.progression),
-        ),
-        TextButton(
-          onPressed: () => _show(context, program, 'guidance', l10n.safety),
-          child: Text(l10n.safety),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _show(
-    BuildContext context,
-    Program program,
-    String key,
-    String title,
-  ) {
-    final content = jsonDecode(program.metadata) as Map<String, Object?>;
-    final translations = Localizations.localeOf(context).languageCode == 'es'
-        ? content['es']! as Map<String, Object?>
-        : const <String, Object?>{};
-    final rows = (content[key]! as List<Object?>).cast<Map<String, Object?>>();
-    return showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => FractionallySizedBox(
-        heightFactor: 0.8,
-        child: InsetList(
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            for (final row in rows)
-              Builder(
-                builder: (context) {
-                  final localized =
-                      translations[row['title']] as List<Object?>?;
-                  return ListTile(
-                    title: Text(
-                      localized?.first as String? ?? row['title']! as String,
-                    ),
-                    subtitle: Text(
-                      localized?.last as String? ?? row['text']! as String,
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
       ),
     );
   }

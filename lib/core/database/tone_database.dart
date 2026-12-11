@@ -166,6 +166,14 @@ class TimerStates extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+class CalendarTags extends Table {
+  TextColumn get date => text()();
+  TextColumn get label => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+  @override
+  Set<Column<Object>> get primaryKey => {date};
+}
+
 @DriftDatabase(
   tables: [
     Programs,
@@ -181,6 +189,7 @@ class TimerStates extends Table {
     MeasurementValues,
     UserSettings,
     TimerStates,
+    CalendarTags,
   ],
 )
 class ToneDatabase extends _$ToneDatabase {
@@ -197,11 +206,14 @@ class ToneDatabase extends _$ToneDatabase {
   );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(calendarTags);
+    },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
 }

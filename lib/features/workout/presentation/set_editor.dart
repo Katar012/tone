@@ -46,8 +46,9 @@ class _SetEditorState extends State<_SetEditor> {
   @override
   void initState() {
     super.initState();
-    if (widget.log?.loadKind case final kind?)
+    if (widget.log?.loadKind case final kind?) {
       load = LoadKind.values.byName(kind);
+    }
   }
 
   @override
@@ -58,6 +59,7 @@ class _SetEditorState extends State<_SetEditor> {
     );
     final opts = {
       for (final opt in prescription.loadOptions) opt.kind,
+      if (widget.exercise.exercise.id.startsWith('wger-')) ...LoadKind.values,
       LoadKind.bodyweight,
       ?load,
     };
@@ -128,7 +130,6 @@ class _SetEditorState extends State<_SetEditor> {
                     onSaved: (value) => input['load'] = value?.trim() ?? '',
                   ),
                 _number('rir', l10n.rir, widget.log?.rir),
-                _number('knee', l10n.kneeDiscomfort, widget.log?.knee, max: 10),
                 TextFormField(
                   initialValue: widget.log?.notes,
                   decoration: InputDecoration(labelText: l10n.notes),
@@ -199,7 +200,7 @@ class _SetEditorState extends State<_SetEditor> {
       kg: canonical,
       loadKind: load,
       rir: int.tryParse(input['rir'] ?? ''),
-      knee: int.tryParse(input['knee'] ?? ''),
+      knee: widget.log?.knee,
       notes: notes == null || notes.isEmpty ? null : notes,
     );
     Navigator.pop<SetEdit>(context, (

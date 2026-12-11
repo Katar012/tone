@@ -8,6 +8,7 @@ import '../../../design_system/components/feedback.dart';
 import '../../../design_system/components/screen.dart';
 import '../../../design_system/theme/tone_theme.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../backup/data/backup_repository.dart' show toneVersion;
 import '../../backup/presentation/backup_settings.dart';
 import '../../exercises/data/exercise_media_cache.dart';
 import '../../exercises/data/exercise_media_catalog.dart';
@@ -64,7 +65,7 @@ class SettingsScreen extends ConsumerWidget {
               options: {'metric': l10n.metric, 'imperial': l10n.imperial},
               onChanged: (value) => update('units', value),
             ),
-            if (dates != null)
+            if (dates != null && dates.imported)
               ListTile(
                 title: Text(l10n.programStart),
                 subtitle: Text(
@@ -83,6 +84,21 @@ class SettingsScreen extends ConsumerWidget {
                       await confirmAction(context, l10n.moveStartConfirm) &&
                       context.mounted) {
                     await update('programStart', chosen.iso);
+                  }
+                },
+              ),
+            if (dates != null && !dates.imported)
+              ListTile(
+                title: Text(l10n.importXerces),
+                onTap: () async {
+                  if (await confirmAction(context, l10n.importXercesConfirm) &&
+                      context.mounted) {
+                    await saveAction(context, () async {
+                      await importXerces(ref.read(databaseProvider));
+                      if (context.mounted) {
+                        showMessage(context, l10n.programImported);
+                      }
+                    });
                   }
                 },
               ),
@@ -173,17 +189,17 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: 'TONE',
-                applicationVersion: '0.1.0',
+                applicationVersion: toneVersion,
                 applicationIcon: SvgPicture.asset(
                   dark
-                      ? 'assets/branding/tone_light.svg'
-                      : 'assets/branding/tone_dark.svg',
+                      ? 'assets/branding/tone-logo-white.svg'
+                      : 'assets/branding/tone-logo-black.svg',
                   width: 86,
                   semanticsLabel: 'TONE',
                 ),
               ),
             ),
-            if (dates != null)
+            if (dates != null && dates.imported)
               ListTile(
                 title: Text(l10n.programDates),
                 subtitle: Text(_dateRange(dates, l10n.localeName)),

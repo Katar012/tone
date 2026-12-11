@@ -37,7 +37,8 @@ Future<void> saveAction(
   try {
     await action();
   } on Exception {
-    if (context.mounted)
+    if (context.mounted) {
       showMessage(context, AppLocalizations.of(context).couldNotSave);
+    }
   }
 }

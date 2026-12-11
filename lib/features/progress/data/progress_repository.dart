@@ -77,7 +77,8 @@ class ProgressRepository {
   Stream<Map<String, int>> weeklyPlanned(String? exercise, int offset) => db
       .customSelect(
         '''
-    SELECT date(COALESCE(s.date, date(d.source_date, ?1)), 'weekday 0', '-6 days') AS monday,
+    SELECT date(COALESCE(s.date, CASE WHEN d.program_id = 'xerces'
+             THEN date(d.source_date, ?1) ELSE d.source_date END), 'weekday 0', '-6 days') AS monday,
            SUM(p.sets) AS planned
       FROM planned_exercises p
       JOIN scheduled_days d ON d.id = p.day_id
