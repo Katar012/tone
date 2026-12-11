@@ -142,7 +142,7 @@ def extract(workbook):
                 for title, text, url in rows("Safety + Fuel", 3) if title in GUIDANCE]
     sources = [dict(url=url, use=use) for url, use in rows("Sources", 2)
                if urlsplit(url).scheme == "https"]
-    return dict(formatVersion=1, program=dict(id="xerces", name="XERCES", start=weeks[0]["start"],
+    return dict(formatVersion=1, program=dict(id="xerces", name="52-week training plan", start=weeks[0]["start"],
                                              end=weeks[-1]["end"]),
                 weeks=weeks, days=list(days.values()), exercises=list(exercises.values()),
                 routines=dict(routines), progression=progression, guidance=guidance, sources=sources)
@@ -168,7 +168,7 @@ def report(seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workbook", type=Path)
-    parser.add_argument("--seed", type=Path, default=Path("assets/seed/xerces.v1.json"))
+    parser.add_argument("--seed", type=Path, default=Path("assets/seed/training-plan.v1.json"))
     parser.add_argument("--report", type=Path, default=Path("docs/xerces-import-report.json"))
     args = parser.parse_args()
     workbook = load_workbook(args.workbook, read_only=True, data_only=True)

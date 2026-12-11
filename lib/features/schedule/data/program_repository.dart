@@ -95,6 +95,7 @@ final scheduledDayProvider = StreamProvider.autoDispose
 class ProgramRepository {
   const ProgramRepository(this.db);
   final ToneDatabase db;
+  // The original storage ID keeps installed programs and backups compatible.
   static const id = 'xerces';
   static const customProgramId = 'custom';
 
@@ -129,7 +130,7 @@ class ProgramRepository {
         );
   }
 
-  /// An authored entry has no inherited training advice or XERCES load targets.
+  /// An authored entry has no inherited load targets from the bundled plan.
   Future<String> addCustomExercise({
     required CalendarDate date,
     required String exerciseId,

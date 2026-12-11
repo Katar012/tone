@@ -218,7 +218,7 @@ class ScheduleScreen extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: () => context.push('/settings'),
-                    child: Text(l10n.importXerces),
+                    child: Text(l10n.importDefaultPlan),
                   ),
                 ),
               if (program.imported && selected.compareTo(program.start) < 0)

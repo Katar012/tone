@@ -89,12 +89,15 @@ class SettingsScreen extends ConsumerWidget {
               ),
             if (dates != null && !dates.imported)
               ListTile(
-                title: Text(l10n.importXerces),
+                title: Text(l10n.importDefaultPlan),
                 onTap: () async {
-                  if (await confirmAction(context, l10n.importXercesConfirm) &&
+                  if (await confirmAction(
+                        context,
+                        l10n.importDefaultPlanConfirm,
+                      ) &&
                       context.mounted) {
                     await saveAction(context, () async {
-                      await importXerces(ref.read(databaseProvider));
+                      await importDefaultPlan(ref.read(databaseProvider));
                       if (context.mounted) {
                         showMessage(context, l10n.programImported);
                       }

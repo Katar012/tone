@@ -18,7 +18,7 @@ def main():
         seed = extract(workbook)
     finally:
         workbook.close()
-    for filename, expected in (("assets/seed/xerces.v1.json", seed),
+    for filename, expected in (("assets/seed/training-plan.v1.json", seed),
                                ("docs/xerces-import-report.json", report(seed))):
         require(json.loads(Path(filename).read_text(encoding="utf-8")) == expected,
                 f"{filename} differs from workbook conversion")

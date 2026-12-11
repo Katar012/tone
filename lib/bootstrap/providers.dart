@@ -14,10 +14,10 @@ final databaseProvider = Provider<ToneDatabase>((ref) {
   return db;
 });
 
-Future<void> importXerces(ToneDatabase db) async {
+Future<void> importDefaultPlan(ToneDatabase db) async {
   final contents = await Future.wait([
-    rootBundle.loadString('assets/seed/xerces.v1.json'),
-    rootBundle.loadString('assets/seed/xerces.es.json'),
+    rootBundle.loadString('assets/seed/training-plan.v1.json'),
+    rootBundle.loadString('assets/seed/training-plan.es.json'),
   ]);
   final seed = await compute(decodeProgramSeed, contents);
   await seedProgram(db, seed);

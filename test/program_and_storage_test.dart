@@ -20,8 +20,8 @@ Future<ToneDatabase> openDb({File? file}) async {
     file == null ? NativeDatabase.memory() : NativeDatabase(file),
   );
   final seed = decodeProgramSeed([
-    File('assets/seed/xerces.v1.json').readAsStringSync(),
-    File('assets/seed/xerces.es.json').readAsStringSync(),
+    File('assets/seed/training-plan.v1.json').readAsStringSync(),
+    File('assets/seed/training-plan.es.json').readAsStringSync(),
   ]);
   await seedProgram(db, seed);
   return db;

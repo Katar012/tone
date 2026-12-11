@@ -20,7 +20,7 @@ const _serializer = ValueSerializer.defaults(
   serializeDateTimeValuesAsString: true,
 );
 const maxBackupBytes = 16 * 1024 * 1024;
-const toneVersion = '0.2.0';
+const toneVersion = '1.0.0';
 typedef _Json = Map<String, Object?>;
 typedef CustomRoutineEntry = ({
   String exercise,
@@ -357,7 +357,7 @@ class BackupRepository {
       for (final row in await db.select(db.programs).get())
         row.id: row.seedVersion,
     };
-    final awaitingXerces =
+    final awaitingDefaultPlan =
         beforeImport &&
         incoming.programs.containsKey(ProgramRepository.id) &&
         !available.containsKey(ProgramRepository.id);
@@ -369,7 +369,7 @@ class BackupRepository {
         .where(
           (s) =>
               !s.dayId.startsWith('$_custom:') &&
-              !(awaitingXerces &&
+              !(awaitingDefaultPlan &&
                   s.dayId.startsWith('${ProgramRepository.id}:')),
         )
         .map((s) => s.dayId)
@@ -418,7 +418,8 @@ class BackupRepository {
         );
         continue;
       }
-      if (awaitingXerces && s.dayId.startsWith('${ProgramRepository.id}:')) {
+      if (awaitingDefaultPlan &&
+          s.dayId.startsWith('${ProgramRepository.id}:')) {
         continue;
       }
       final plan = plannedById[s.plannedId];
@@ -434,7 +435,7 @@ class BackupRepository {
     final before = await _snapshot();
     if (incoming.programs.containsKey(ProgramRepository.id) &&
         !before.programs.containsKey(ProgramRepository.id)) {
-      await importXerces(db);
+      await importDefaultPlan(db);
     }
     await validateReferences(incoming);
     final merge = mode == RestoreMode.merge;
