@@ -11,4 +11,6 @@ The converter reads Calendar for activities, Training Log for date-specific lift
 
 `xerces.v1.json` uses stable slug IDs, explicit range units and scope, load conventions, and original display values for audit. Training Log already applies deloads; the app does not reduce those sets again. Spanish program text is keyed independently in `xerces.es.json`.
 
+New app installations start with no program. Use **⋯ → Settings → Import XERCES program** to load the bundled sanitized plan. Alternatively, build routines by adding exercises to dates or restore a TONE JSON backup. Backups preserve authored routines and date labels alongside session logs. A merge rejects different custom prescriptions on the same date rather than mixing incompatible set histories.
+
 [Validation report](xerces-import-report.json): 52 weeks, 364 days, 204 strength days, **1,716** prescriptions (one above the approximate estimate), and 31 exercises. The program runs December 14, 2026 to December 12, 2027. Deloads are weeks 12, 20, 28, 36, 44 and 52.
