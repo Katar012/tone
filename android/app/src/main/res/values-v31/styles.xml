@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LaunchTheme" parent="ToneWindow">
+        <item name="android:windowSplashScreenBackground">@color/tone_black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_tone_foreground</item>
+    </style>
+</resources>
