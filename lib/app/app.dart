@@ -13,6 +13,7 @@ import '../features/exercises/presentation/exercise_library.dart';
 import '../features/schedule/presentation/schedule_screen.dart';
 import '../features/settings/data/preferences.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/timer/data/rest_alerts.dart';
 import '../features/workout/presentation/workout_screen.dart';
 import '../l10n/app_localizations.dart';
 
@@ -67,13 +68,21 @@ final toneRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class ToneApp extends ConsumerWidget {
+class ToneApp extends ConsumerStatefulWidget {
   const ToneApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final preferences =
-        ref.watch(preferencesProvider).value ?? const Preferences();
+  ConsumerState<ToneApp> createState() => _ToneAppState();
+}
+
+class _ToneAppState extends ConsumerState<ToneApp> {
+  bool _permissionPromptScheduled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final preferenceState = ref.watch(preferencesProvider);
+    final preferences = preferenceState.value ?? const Preferences();
+    _maybeRequestTimerPermissions(preferenceState.value);
     return MaterialApp.router(
       title: 'TONE',
       routerConfig: ref.watch(toneRouterProvider),
@@ -93,11 +102,76 @@ class ToneApp extends ConsumerWidget {
       ),
     );
   }
+
+  void _maybeRequestTimerPermissions(Preferences? preferences) {
+    if (preferences == null ||
+        preferences.timerPermissionsAsked ||
+        _permissionPromptScheduled) {
+      return;
+    }
+    _permissionPromptScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_requestTimerPermissions());
+    });
+  }
+
+  Future<void> _requestTimerPermissions() async {
+    await ref.read(restAlertsProvider).requestPermissions();
+    if (!mounted) return;
+    await ref
+        .read(preferenceStoreProvider)
+        .set('timerPermissionsAsked', 'true');
+  }
 }
 
-class _ToneNavigation extends StatelessWidget {
+class _ToneNavigation extends StatefulWidget {
   const _ToneNavigation(this.shell);
   final StatefulNavigationShell shell;
+
+  @override
+  State<_ToneNavigation> createState() => _ToneNavigationState();
+}
+
+class _ToneNavigationState extends State<_ToneNavigation> {
+  GoRouterDelegate? _routerDelegate;
+  late int _selectedIndex = widget.shell.currentIndex;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final delegate = GoRouter.of(context).routerDelegate;
+    if (!identical(_routerDelegate, delegate)) {
+      _routerDelegate?.removeListener(_syncWithRoute);
+      _routerDelegate = delegate;
+      _routerDelegate!.addListener(_syncWithRoute);
+    }
+    _syncWithRoute();
+  }
+
+  @override
+  void dispose() {
+    _routerDelegate?.removeListener(_syncWithRoute);
+    super.dispose();
+  }
+
+  void _syncWithRoute() {
+    final index = switch (_routerDelegate?.currentConfiguration.uri.path) {
+      '/schedule' => 0,
+      '/exercises' => 1,
+      '/workout' => 2,
+      _ => null,
+    };
+    if (index != null && index != _selectedIndex && mounted) {
+      setState(() => _selectedIndex = index);
+    }
+  }
+
+  void _select(int index) {
+    widget.shell.goBranch(index);
+    if (mounted && _selectedIndex != index) {
+      setState(() => _selectedIndex = index);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,19 +181,42 @@ class _ToneNavigation extends StatelessWidget {
     const icons = ['calendar', 'exercises', 'routine'];
 
     return Scaffold(
-      body: shell,
-      bottomNavigationBar: ColoredBox(
-        color: theme.extension<ToneColors>()!.secondaryBackground,
+      appBar: AppBar(title: Text(labels[_selectedIndex])),
+      body: widget.shell,
+      floatingActionButton: _selectedIndex == 0
+          ? FloatingActionButton(
+              tooltip: l10n.addExercise,
+              backgroundColor: theme.colorScheme.primary,
+              foregroundColor: theme.colorScheme.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Corners.large),
+              ),
+              onPressed: () => _select(1),
+              child: ToneIcon('plus', color: theme.colorScheme.onPrimary),
+            )
+          : const SizedBox.shrink(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.extension<ToneColors>()!.secondaryBackground,
+          border: Border(
+            top: BorderSide(
+              color: theme.extension<ToneColors>()!.grid.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
         child: SafeArea(
           top: false,
+          minimum: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, 0),
           child: Row(
             children: [
               for (var index = 0; index < labels.length; index++)
                 _NavigationItem(
                   icon: icons[index],
                   label: labels[index],
-                  selected: shell.currentIndex == index,
-                  onTap: () => shell.goBranch(index),
+                  selected: _selectedIndex == index,
+                  onTap: () => _select(index),
                 ),
               _NavigationItem(
                 icon: 'options',
@@ -138,26 +235,54 @@ class _ToneNavigation extends StatelessWidget {
 Future<void> _openOptions(BuildContext context, AppLocalizations l10n) async {
   final route = await showModalBottomSheet<String>(
     context: context,
-    showDragHandle: true,
     builder: (sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.insights_outlined),
-            title: Text(l10n.progress),
-            onTap: () => Navigator.pop(sheetContext, '/progress'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.tune_outlined),
-            title: Text(l10n.settings),
-            onTap: () => Navigator.pop(sheetContext, '/settings'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.xs,
+          Space.sm,
+          Space.xs,
+          Space.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _OptionTile(
+              icon: Icons.insights_outlined,
+              label: l10n.progress,
+              onTap: () => Navigator.pop(sheetContext, '/progress'),
+            ),
+            _OptionTile(
+              icon: Icons.tune_outlined,
+              label: l10n.settings,
+              onTap: () => Navigator.pop(sheetContext, '/settings'),
+            ),
+          ],
+        ),
       ),
     ),
   );
   if (route != null && context.mounted) unawaited(context.push(route));
+}
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
+    leading: Icon(icon),
+    title: Text(label),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: onTap,
+  );
 }
 
 class _NavigationItem extends StatelessWidget {
@@ -178,7 +303,7 @@ class _NavigationItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = selected
-        ? theme.colorScheme.onSurface
+        ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
     return Expanded(
       child: Semantics(
@@ -192,28 +317,35 @@ class _NavigationItem extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 72),
+                constraints: const BoxConstraints(minHeight: 58),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    vertical: Space.sm,
+                    vertical: Space.xs,
                     horizontal: Space.xs,
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ToneIcon(icon, color: color),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: color,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w400,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.sm,
+                      vertical: Space.xs,
+                    ),
+                    decoration: const BoxDecoration(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ToneIcon(icon, color: color),
+                        const SizedBox(height: 2),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: color,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

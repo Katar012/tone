@@ -21,6 +21,7 @@ final class Preferences {
     this.defaultRest,
     this.programStart,
     this.cacheMb = defaultCacheMb,
+    this.timerPermissionsAsked = false,
   });
 
   factory Preferences.fromRows(Iterable<UserSetting> rows) {
@@ -36,6 +37,7 @@ final class Preferences {
       defaultRest: int.tryParse(data['defaultRest'] ?? ''),
       programStart: start == null ? null : CalendarDate.parse(start),
       cacheMb: int.tryParse(data['cacheMb'] ?? '') ?? defaultCacheMb,
+      timerPermissionsAsked: data['timerPermissionsAsked'] == 'true',
     );
   }
 
@@ -46,6 +48,7 @@ final class Preferences {
   final int? defaultRest;
   final int cacheMb;
   final CalendarDate? programStart;
+  final bool timerPermissionsAsked;
 }
 
 class PreferenceStore {

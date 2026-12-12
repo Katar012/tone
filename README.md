@@ -1,23 +1,52 @@
-# TONE
+<p align="center">
+  <img src="assets/branding/tone-logo-black.svg" alt="TONE" width="220">
+</p>
 
-An offline-first Flutter training log for Android.
+<p align="center">
+  Offline-first personal training for Android.
+</p>
 
-- **Calendar** starts blank. Use **+** to add an exercise to the selected date. Hold a date to set or clear its label. Imported rest days stay unmarked.
-- **Exercises** has the searchable wger catalog. Reference images appear as small, on-demand thumbnails when available; choose a movement, set the date, repetitions and sets, then add it to a routine. Images are cached locally for later offline use.
-- **Routine** shows the selected workout and its inline rest timer. Set the duration with `−`, `+`, or by tapping the number before pressing Play. The duration is locked while the timer runs.
-- Open **⋯** beside Routine for **Progress**, **Settings** and JSON backups. Settings also offers an explicit import of the bundled 52-week training plan. Existing installations keep their previous plan and workouts.
+TONE is a quiet, local workout log for planning sessions, recording sets, tracking measurements, and reviewing progress without cloud accounts or subscriptions.
 
-Use Flutter **3.50.3** and JDK **17**. See [development setup](docs/development.md), [program import](docs/workout-import.md) and [exercise sources](docs/exercise-sources.md).
+## What it includes
+
+- Calendar-based training plan and custom routines
+- Searchable exercise library with on-demand local caching
+- Focused workout flow with rest timer and set logging
+- Progress charts for measurements and training history
+- JSON backup and restore
+- English and Spanish localization
+- Dark-first, restrained interface
+
+## Tech stack
+
+- Flutter **3.50.3** / Dart **3.14.3**
+- Riverpod and GoRouter
+- Drift with SQLite for local persistence
+- `fl_chart` for progress visualizations
+- Flutter Local Notifications for rest alerts
+- Flutter SVG, video playback, and local bundled assets
+
+## Development
 
 ```sh
 flutter pub get
-dart run build_runner build
 flutter gen-l10n
-flutter analyze --fatal-infos
+dart format .
+flutter analyze
 flutter test
 flutter build apk --debug
+```
+
+## Release
+
+Version **2.0.0** is available from the
+[GitHub Releases](https://github.com/Katar012/tone/releases) page.
+
+Release APKs are built with:
+
+```sh
 flutter build apk --release --split-per-abi
 ```
 
-Debug APK: `build/app/outputs/flutter-apk/app-debug.apk`. Backups contain local training data and custom routines; they are not encrypted.
-For distribution, prefer one of the ABI-specific release APKs rather than the universal debug APK.
+Backups contain private local training data and are not encrypted.

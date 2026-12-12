@@ -20,7 +20,7 @@ const _serializer = ValueSerializer.defaults(
   serializeDateTimeValuesAsString: true,
 );
 const maxBackupBytes = 16 * 1024 * 1024;
-const toneVersion = '1.0.0';
+const toneVersion = '2.0.0';
 typedef _Json = Map<String, Object?>;
 typedef CustomRoutineEntry = ({
   String exercise,
@@ -306,7 +306,9 @@ class BackupRepository {
     sets: await db.select(db.setLogs).get(),
     measurements: await db.select(db.measurementRecords).get(),
     values: await db.select(db.measurementValues).get(),
-    settings: await db.select(db.userSettings).get(),
+    settings: (await db.select(db.userSettings).get())
+        .where((row) => row.key != 'timerPermissionsAsked')
+        .toList(growable: false),
     tags: await db.select(db.calendarTags).get(),
     routines: await _readRoutines(),
   );

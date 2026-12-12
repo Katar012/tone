@@ -34,6 +34,7 @@ class WorkoutScreen extends ConsumerWidget {
     final calendar = ref.watch(calendarProvider);
     return ToneScreen(
       title: l10n.routine,
+      showAppBar: false,
       body: calendar.when(
         loading: () => const ToneLoading(),
         error: (_, _) => Center(child: EmptyState(l10n.couldNotLoad)),
@@ -196,15 +197,17 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
       children: [
         Text(
           date.format(DateFormat.MMMMEEEEd(l10n.localeName)),
-          style: theme.textTheme.bodySmall,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: Space.xs),
+        const SizedBox(height: Space.sm),
         Row(
           children: [
             Expanded(
               child: Text(
                 tag ?? activityLabel(l10n, entry.day.activity),
-                style: theme.textTheme.titleLarge,
+                style: theme.textTheme.headlineSmall,
               ),
             ),
             if (exercises.isNotEmpty)
@@ -241,7 +244,9 @@ class _WorkoutDayState extends ConsumerState<_WorkoutDay> {
             if (exercises.isNotEmpty)
               l10n.exercisePosition(position, exercises.length),
           ].join(' · '),
-          style: theme.textTheme.bodySmall,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         if (exercise != null) ...[
           const SizedBox(height: Space.xl),
@@ -418,7 +423,7 @@ class _PrescriptionPanel extends StatelessWidget {
           key: ValueKey(exercise.exercise.id),
           exerciseId: exercise.exercise.id,
         ),
-        const SizedBox(height: Space.lg),
+        const SizedBox(height: Space.md),
         Row(
           children: [
             IconButton(
@@ -449,19 +454,38 @@ class _PrescriptionPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.md),
-        Wrap(
-          spacing: Space.xl,
-          runSpacing: Space.sm,
-          children: [
-            for (final (label, value) in labels)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: theme.textTheme.labelMedium),
-                  Text(value, style: theme.textTheme.titleMedium),
-                ],
-              ),
-          ],
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.lg,
+            vertical: Space.md,
+          ),
+          decoration: BoxDecoration(
+            color: theme.extension<ToneColors>()!.secondaryBackground,
+            borderRadius: BorderRadius.circular(Corners.large),
+          ),
+          child: Row(
+            children: [
+              for (final (index, item) in labels.indexed) ...[
+                if (index > 0)
+                  Container(
+                    width: 1,
+                    height: 32,
+                    margin: const EdgeInsets.symmetric(horizontal: Space.md),
+                    color: theme.extension<ToneColors>()!.grid,
+                  ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.$1, style: theme.textTheme.labelMedium),
+                      const SizedBox(height: Space.xs),
+                      Text(item.$2, style: theme.textTheme.titleMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: Space.sm),
         TextButton(
@@ -537,6 +561,8 @@ class _SetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tone = theme.extension<ToneColors>()!;
     final status = log?.status;
     final unit = MeasurementUnit.mass;
     final details = [
@@ -546,24 +572,30 @@ class _SetRow extends StatelessWidget {
       if (log?.reps case final reps?) '$reps ${l10n.reps}',
       if (log?.seconds case final seconds?) l10n.secondsValue('$seconds'),
     ];
-    return ListTile(
-      onTap: onEdit,
-      title: Text(l10n.setNumber(number)),
-      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
-      trailing: Icon(
-        switch (status) {
-          SetStatus.completed => Icons.check,
-          SetStatus.skipped => Icons.remove,
-          _ => Icons.circle_outlined,
-        },
-        semanticLabel: switch (status) {
-          SetStatus.completed => l10n.completed,
-          SetStatus.skipped => l10n.skipped,
-          _ => l10n.upcoming,
-        },
-        color: status == SetStatus.completed
-            ? Theme.of(context).extension<ToneColors>()!.positive
-            : null,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: tone.grid.withValues(alpha: 0.75)),
+        ),
+      ),
+      child: ListTile(
+        onTap: onEdit,
+        contentPadding: const EdgeInsets.symmetric(vertical: Space.xs),
+        title: Text(l10n.setNumber(number)),
+        subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+        trailing: Icon(
+          switch (status) {
+            SetStatus.completed => Icons.check,
+            SetStatus.skipped => Icons.remove,
+            _ => Icons.circle_outlined,
+          },
+          semanticLabel: switch (status) {
+            SetStatus.completed => l10n.completed,
+            SetStatus.skipped => l10n.skipped,
+            _ => l10n.upcoming,
+          },
+          color: status == SetStatus.completed ? tone.positive : null,
+        ),
       ),
     );
   }

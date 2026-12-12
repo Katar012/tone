@@ -53,6 +53,7 @@ class ScheduleScreen extends ConsumerWidget {
     return ToneScreen(
       title: l10n.calendar,
       settings: false,
+      showAppBar: false,
       body: calendar.when(
         loading: () => const ToneLoading(),
         error: (_, _) => Center(child: EmptyState(l10n.couldNotLoad)),
@@ -68,126 +69,148 @@ class ScheduleScreen extends ConsumerWidget {
           final selectedEntries = all[selected.iso] ?? const [];
           return InsetList(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      selected.format(DateFormat.yMMMM(l10n.localeName)),
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.previousMonth,
-                    onPressed: () =>
-                        select(CalendarDate(month.year, month.month - 1, 1)),
-                    icon: const ToneIcon('left-arrow', size: 18),
-                  ),
-                  IconButton(
-                    tooltip: l10n.nextMonth,
-                    onPressed: () => select(nextMonth),
-                    icon: const ToneIcon('right-arrow', size: 18),
-                  ),
-                  IconButton(
-                    tooltip: l10n.chooseDate,
-                    onPressed: () async {
-                      final picked = await selectCalendarDate(
-                        context,
-                        selected,
-                        program,
-                      );
-                      if (picked != null && context.mounted) select(picked);
-                    },
-                    icon: const ToneIcon('calendar'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.sm),
-              Row(
-                children: [
-                  for (var index = 0; index < 7; index++)
-                    Expanded(
-                      child: Text(
-                        first.add(index).format(DateFormat.E(l10n.localeName)),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ),
-                ],
-              ),
-              for (var week = 0; week < weekCount; week++)
-                Row(
-                  children: [
-                    for (var index = 0; index < 7; index++)
-                      Expanded(
-                        child: Builder(
-                          builder: (context) {
-                            final date = first.add(week * 7 + index);
-                            final activities =
-                                all[date.iso] ?? const <ScheduledActivity>[];
-                            final tag =
-                                tags[date.iso] ??
-                                activities
-                                    .where(isRoutine)
-                                    .map(
-                                      (e) =>
-                                          activityLabel(l10n, e.day.activity),
-                                    )
-                                    .firstOrNull;
-                            return _MonthCell(
-                              date: date,
-                              isToday: date == today,
-                              selected: date == selected,
-                              inMonth: date.month == month.month,
-                              tag: tag,
-                              onSelect: () => select(date),
-                              onEdit: () async {
-                                select(date);
-                                await _editTag(
-                                  context,
-                                  ref,
-                                  date,
-                                  tags[date.iso],
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                  ],
+              ToneCard(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.md,
+                  Space.sm,
+                  Space.md,
+                  Space.xs,
                 ),
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: () => select(today),
-                    child: Text(l10n.today),
-                  ),
-                  TextButton(
-                    onPressed: () => select(today.add(1)),
-                    child: Text(l10n.tomorrow),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      final date = await showModalBottomSheet<CalendarDate>(
-                        context: context,
-                        showDragHandle: true,
-                        useSafeArea: true,
-                        builder: (_) =>
-                            _Upcoming(first: today, offset: program.offset),
-                      );
-                      if (context.mounted && date != null) select(date);
-                    },
-                    child: Text(l10n.next52),
-                  ),
-                ],
-              ),
-              Center(
-                child: IconButton.filledTonal(
-                  tooltip: l10n.addExercise,
-                  onPressed: () => context.go('/exercises'),
-                  icon: const ToneIcon('plus'),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selected.format(DateFormat.yMMMM(l10n.localeName)),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l10n.previousMonth,
+                          onPressed: () => select(
+                            CalendarDate(month.year, month.month - 1, 1),
+                          ),
+                          icon: const ToneIcon('left-arrow', size: 18),
+                        ),
+                        IconButton(
+                          tooltip: l10n.nextMonth,
+                          onPressed: () => select(nextMonth),
+                          icon: const ToneIcon('right-arrow', size: 18),
+                        ),
+                        IconButton(
+                          tooltip: l10n.chooseDate,
+                          onPressed: () async {
+                            final picked = await selectCalendarDate(
+                              context,
+                              selected,
+                              program,
+                            );
+                            if (picked != null && context.mounted) {
+                              select(picked);
+                            }
+                          },
+                          icon: const ToneIcon('calendar'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.sm),
+                    Row(
+                      children: [
+                        for (var index = 0; index < 7; index++)
+                          Expanded(
+                            child: Text(
+                              first
+                                  .add(index)
+                                  .format(DateFormat.E(l10n.localeName)),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    for (var week = 0; week < weekCount; week++)
+                      Row(
+                        children: [
+                          for (var index = 0; index < 7; index++)
+                            Expanded(
+                              child: Builder(
+                                builder: (context) {
+                                  final date = first.add(week * 7 + index);
+                                  final activities =
+                                      all[date.iso] ??
+                                      const <ScheduledActivity>[];
+                                  final tag =
+                                      tags[date.iso] ??
+                                      activities
+                                          .where(isRoutine)
+                                          .map(
+                                            (e) => activityLabel(
+                                              l10n,
+                                              e.day.activity,
+                                            ),
+                                          )
+                                          .firstOrNull;
+                                  return _MonthCell(
+                                    date: date,
+                                    isToday: date == today,
+                                    selected: date == selected,
+                                    inMonth: date.month == month.month,
+                                    tag: tag,
+                                    onSelect: () => select(date),
+                                    onEdit: () async {
+                                      select(date);
+                                      await _editTag(
+                                        context,
+                                        ref,
+                                        date,
+                                        tags[date.iso],
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => select(today),
+                          child: Text(l10n.today),
+                        ),
+                        TextButton(
+                          onPressed: () => select(today.add(1)),
+                          child: Text(l10n.tomorrow),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final date =
+                                await showModalBottomSheet<CalendarDate>(
+                                  context: context,
+                                  useSafeArea: true,
+                                  builder: (_) => _Upcoming(
+                                    first: today,
+                                    offset: program.offset,
+                                  ),
+                                );
+                            if (context.mounted && date != null) {
+                              select(date);
+                            }
+                          },
+                          child: Text(l10n.next52),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               ToneCard(
@@ -353,8 +376,15 @@ class _MonthCell extends StatelessWidget {
           onLongPress: onEdit,
           child: Ink(
             decoration: BoxDecoration(
-              color: selected ? colors.raised : null,
+              color: selected ? colors.raised : Colors.transparent,
               borderRadius: BorderRadius.circular(Corners.small),
+              border: isToday
+                  ? Border.all(
+                      color: selected
+                          ? colors.calendarAccent
+                          : colors.muted.withValues(alpha: 0.7),
+                    )
+                  : null,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
@@ -366,7 +396,7 @@ class _MonthCell extends StatelessWidget {
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: isToday ? FontWeight.w700 : null,
                       color: inMonth ? null : colors.muted,
-                      decoration: isToday ? TextDecoration.underline : null,
+                      decoration: null,
                     ),
                   ),
                   if (tag != null)
@@ -414,37 +444,72 @@ class _DaySummary extends ConsumerWidget {
               .value
         : null;
     return Padding(
-      padding: const EdgeInsets.only(bottom: Space.lg),
+      padding: const EdgeInsets.only(bottom: Space.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            tag ?? activityLabel(l10n, entry.day.activity),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          if (entry.session case final session?)
-            Text(statusLabel(l10n, session.status)),
-          if (entry.duration case final duration?)
-            Text(quantityLabel(l10n, duration)),
-          if (details != null) Text(details),
-          if (rows != null)
-            for (final row in rows.take(4))
-              ListTile(
-                title: Text(row.text.name),
-                subtitle: Text(
-                  l10n.setTarget(
-                    row.plan.sets,
-                    targetLabel(
-                      l10n,
-                      Prescription.fromEncoded(row.plan.prescription),
-                    ),
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tag ?? activityLabel(l10n, entry.day.activity),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
+              if (entry.session case final session?)
+                Text(
+                  statusLabel(l10n, session.status),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: session.status == SessionStatus.completed
+                        ? Theme.of(context).extension<ToneColors>()!.positive
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+          if (entry.duration case final duration?)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: Text(
+                quantityLabel(l10n, duration),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (details != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: Text(details),
+            ),
+          if (rows != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: Column(
+                children: [
+                  for (final row in rows.take(4))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(row.text.name),
+                      subtitle: Text(
+                        l10n.setTarget(
+                          row.plan.sets,
+                          targetLabel(
+                            l10n,
+                            Prescription.fromEncoded(row.plan.prescription),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           if (isRoutine(entry))
-            FilledButton(
-              onPressed: () => openWorkout(context, entry.day.id),
-              child: Text(l10n.openWorkout),
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: FilledButton(
+                onPressed: () => openWorkout(context, entry.day.id),
+                child: Text(l10n.openWorkout),
+              ),
             ),
         ],
       ),

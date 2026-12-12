@@ -46,14 +46,25 @@ class RestTimerPanel extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Space.md),
-      padding: const EdgeInsets.all(Space.md),
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.md,
+        Space.lg,
+        Space.sm,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).extension<ToneColors>()!.secondaryBackground,
-        borderRadius: BorderRadius.circular(Corners.medium),
+        borderRadius: BorderRadius.circular(Corners.large),
+        border: Border.all(
+          color: Theme.of(context)
+              .extension<ToneColors>()!
+              .grid
+              .withValues(alpha: 0.75),
+        ),
       ),
       child: Column(
         children: [
-          Text(l10n.timer, style: Theme.of(context).textTheme.labelMedium),
+          Text(l10n.timer, style: Theme.of(context).textTheme.labelLarge),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -106,7 +117,13 @@ class RestTimerPanel extends ConsumerWidget {
               ),
             ],
           ),
-          if (mode == RestStatus.completed) Text(l10n.timerDone),
+          if (mode == RestStatus.completed)
+            Text(
+              l10n.timerDone,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).extension<ToneColors>()!.positive,
+              ),
+            ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -191,7 +208,11 @@ class _CountdownState extends State<_Countdown> {
     final format = NumberFormat('00', AppLocalizations.of(context).localeName);
     return Text(
       '${format.format(seconds ~/ 60)}:${format.format(seconds % 60)}',
-      style: Theme.of(context).textTheme.displaySmall,
+      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+        color: timer?.mode == RestStatus.running
+            ? Theme.of(context).colorScheme.primary
+            : null,
+      ),
     );
   }
 }

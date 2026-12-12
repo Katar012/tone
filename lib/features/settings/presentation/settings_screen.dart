@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,9 +26,15 @@ class SettingsScreen extends ConsumerWidget {
     final state = ref.watch(preferencesProvider);
     final dates = ref.watch(calendarProvider).value;
     final store = ref.watch(preferenceStoreProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    Future<void> update(String key, String? value) =>
-        saveAction(context, () => store.set(key, value));
+    Future<void> update(String key, String? value) async {
+      await saveAction(context, () => store.set(key, value));
+      if (key == 'autoRest' && value == 'true' && context.mounted) {
+        await saveAction(
+          context,
+          ref.read(restAlertsProvider).requestPermissions,
+        );
+      }
+    }
 
     return ToneScreen(
       title: l10n.settings,
@@ -223,13 +228,7 @@ class SettingsScreen extends ConsumerWidget {
                     context: context,
                     applicationName: 'TONE',
                     applicationVersion: toneVersion,
-                    applicationIcon: SvgPicture.asset(
-                      dark
-                          ? 'assets/branding/tone-logo-white.svg'
-                          : 'assets/branding/tone-logo-black.svg',
-                      width: 86,
-                      semanticsLabel: 'TONE',
-                    ),
+                    applicationIcon: const SizedBox.shrink(),
                   ),
                 ),
               ],

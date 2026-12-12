@@ -43,8 +43,9 @@ class _ExerciseLibraryState extends ConsumerState<ExerciseLibrary> {
     };
     return ToneScreen(
       title: l10n.exerciseLibrary,
+      showAppBar: false,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, 0),
         child: Column(
           children: [
             TextField(
@@ -77,25 +78,23 @@ class _ExerciseLibraryState extends ConsumerState<ExerciseLibrary> {
                 data: (rows) {
                   final exercises = rows.values;
                   if (category == null && query.isEmpty) {
-                    return ListView(
-                      children: [
-                        for (final group in categories.entries)
-                          ListTile(
-                            title: Text(
-                              group.value,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            subtitle: Text(
-                              l10n.exerciseCount(
-                                exercises
-                                    .where((e) => e.category == group.key)
-                                    .length,
-                              ),
-                            ),
-                            trailing: const ToneIcon('right-arrow', size: 16),
-                            onTap: () => setState(() => category = group.key),
+                    return ListView.separated(
+                      padding: const EdgeInsets.only(top: Space.lg),
+                      itemCount: categories.length,
+                      separatorBuilder: (_, _) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final group = categories.entries.elementAt(index);
+                        return _CategoryRow(
+                          index: index + 1,
+                          title: group.value,
+                          count: l10n.exerciseCount(
+                            exercises
+                                .where((e) => e.category == group.key)
+                                .length,
                           ),
-                      ],
+                          onTap: () => setState(() => category = group.key),
+                        );
+                      },
                     );
                   }
                   final matches =
@@ -117,9 +116,10 @@ class _ExerciseLibraryState extends ConsumerState<ExerciseLibrary> {
                   if (matches.isEmpty) {
                     return EmptyState(l10n.noExerciseResults);
                   }
-                  return ListView.builder(
+                  return ListView.separated(
                     scrollCacheExtent: const ScrollCacheExtent.pixels(320),
                     itemCount: matches.length,
+                    separatorBuilder: (_, _) => const Divider(indent: 72),
                     itemBuilder: (context, index) {
                       final exercise = matches[index];
                       final name = exercise.text(locale).name;
@@ -176,6 +176,62 @@ class _ExerciseLibraryState extends ConsumerState<ExerciseLibrary> {
   }
 }
 
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    required this.index,
+    required this.title,
+    required this.count,
+    required this.onTap,
+  });
+
+  final int index;
+  final String title;
+  final String count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = theme.extension<ToneColors>()!;
+    return Semantics(
+      button: true,
+      label: '$title, $count',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Corners.medium),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.md),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 34,
+                child: Text(
+                  index.toString().padLeft(2, '0'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: tone.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleLarge),
+                    const SizedBox(height: Space.xs),
+                    Text(count, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const ToneIcon('right-arrow', size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 String _searchKey(String input) => input
     .toLowerCase()
     .replaceAll(RegExp('[áàäâ]'), 'a')
@@ -216,35 +272,51 @@ class _ExerciseDetailsState extends ConsumerState<_ExerciseDetails> {
       child: InsetList(
         children: [
           Text(text.name, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: Space.sm),
           WgerDemo(exercise),
           const SizedBox(height: Space.md),
-          ListTile(
-            title: Text(l10n.date),
-            subtitle: Text(date.format(DateFormat.yMMMd(l10n.localeName))),
-            trailing: const ToneIcon('calendar'),
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: date.local,
-                firstDate: DateTime(1900),
-                lastDate: DateTime(2200, 12, 31),
-              );
-              if (mounted && picked != null) {
-                setState(() => date = CalendarDate.fromLocal(picked));
-              }
-            },
+          ToneCard(
+            padding: const EdgeInsets.symmetric(horizontal: Space.md),
+            child: ListTile(
+              title: Text(l10n.date),
+              subtitle: Text(date.format(DateFormat.yMMMd(l10n.localeName))),
+              trailing: const ToneIcon('calendar'),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: date.local,
+                  firstDate: DateTime(1900),
+                  lastDate: DateTime(2200, 12, 31),
+                );
+                if (mounted && picked != null) {
+                  setState(() => date = CalendarDate.fromLocal(picked));
+                }
+              },
+            ),
           ),
-          _Stepper(
-            label: l10n.reps,
-            value: reps,
-            max: 200,
-            onChanged: (value) => setState(() => reps = value),
-          ),
-          _Stepper(
-            label: l10n.sets,
-            value: sets,
-            max: 30,
-            onChanged: (value) => setState(() => sets = value),
+          const SizedBox(height: Space.md),
+          ToneCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.sm,
+            ),
+            child: Column(
+              children: [
+                _Stepper(
+                  label: l10n.reps,
+                  value: reps,
+                  max: 200,
+                  onChanged: (value) => setState(() => reps = value),
+                ),
+                const Divider(),
+                _Stepper(
+                  label: l10n.sets,
+                  value: sets,
+                  max: 30,
+                  onChanged: (value) => setState(() => sets = value),
+                ),
+              ],
+            ),
           ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,

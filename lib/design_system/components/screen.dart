@@ -10,6 +10,7 @@ class ToneScreen extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.settings = false,
+    this.showAppBar = true,
     super.key,
   });
 
@@ -17,21 +18,24 @@ class ToneScreen extends StatelessWidget {
   final Widget body;
   final List<Widget> actions;
   final bool settings;
+  final bool showAppBar;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title),
-      actions: [
-        ...actions,
-        if (settings)
-          IconButton(
-            tooltip: AppLocalizations.of(context).settings,
-            onPressed: () => context.push('/settings'),
-            icon: const Icon(Icons.more_horiz),
-          ),
-      ],
-    ),
+    appBar: showAppBar
+        ? AppBar(
+            title: Text(title),
+            actions: [
+              ...actions,
+              if (settings)
+                IconButton(
+                  tooltip: AppLocalizations.of(context).settings,
+                  onPressed: () => context.push('/settings'),
+                  icon: const Icon(Icons.more_horiz),
+                ),
+            ],
+          )
+        : null,
     body: SafeArea(
       top: false,
       child: Center(
@@ -51,7 +55,7 @@ class InsetList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.xl),
+    padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.xxl),
     children: children,
   );
 }
@@ -71,8 +75,8 @@ class ToneCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Theme.of(context).extension<ToneColors>()!;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Corners.medium),
-      side: BorderSide(color: tone.grid),
+      borderRadius: BorderRadius.circular(Corners.large),
+      side: BorderSide(color: tone.grid.withValues(alpha: 0.72)),
     );
     return Container(
       margin: margin,
@@ -98,20 +102,25 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = Theme.of(context).extension<ToneColors>()!;
     return ToneCard(
-      margin: const EdgeInsets.only(bottom: Space.lg),
+      margin: const EdgeInsets.only(bottom: Space.xl),
       padding: const EdgeInsets.fromLTRB(
-        Space.md,
+        Space.lg,
         Space.sm,
-        Space.md,
+        Space.lg,
         Space.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.sm),
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: tone.muted, letterSpacing: 0.35),
+            ),
           ),
           ...children,
         ],
@@ -126,10 +135,19 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: Space.xl),
-    child: Text(
-      message,
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    padding: const EdgeInsets.symmetric(
+      vertical: Space.xxxl,
+      horizontal: Space.lg,
+    ),
+    child: Center(
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          height: 1.35,
+        ),
+      ),
     ),
   );
 }
@@ -140,6 +158,8 @@ class ToneLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: CircularProgressIndicator(
+      strokeWidth: 2,
+      color: Theme.of(context).colorScheme.primary,
       semanticsLabel: AppLocalizations.of(context).loading,
     ),
   );

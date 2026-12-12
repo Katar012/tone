@@ -41,17 +41,25 @@ class RestAlerts {
       return null;
     } on MissingPluginException {
       return null;
+    } on Object {
+      _initialization = null;
+      return null;
     }
   }
 
   Future<void> requestPermissions() async {
     final android = await _android();
     if (android == null) return;
-    if (await android.areNotificationsEnabled() != true) {
-      await android.requestNotificationsPermission();
-    }
-    if (await android.canScheduleExactNotifications() != true) {
-      await android.requestExactAlarmsPermission();
+    try {
+      if (await android.areNotificationsEnabled() != true) {
+        await android.requestNotificationsPermission();
+      }
+      if (await android.canScheduleExactNotifications() != true) {
+        await android.requestExactAlarmsPermission();
+      }
+    } on Object {
+      // Permission prompts are best-effort. Timers still work in the
+      // foreground when a platform does not expose one of these settings.
     }
   }
 

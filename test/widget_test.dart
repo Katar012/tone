@@ -30,9 +30,29 @@ void main() {
       Theme.of(tester.element(find.byType(AppBar))).brightness,
       Brightness.dark,
     );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.selected == true &&
+            widget.properties.label == 'Calendar',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Add exercise'), findsOneWidget);
     await tester.tap(find.text('Routine').last);
     await tester.pump();
     expect(find.text('Routine'), findsNWidgets(2));
+    expect(find.byTooltip('Add exercise'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.selected == true &&
+            widget.properties.label == 'Routine',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Exercises').last);
     await tester.pump();
     expect(find.text('Exercises'), findsNWidgets(2));

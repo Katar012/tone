@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,7 +76,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
           ),
       ],
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -156,28 +157,41 @@ class _Choices<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final entry in choices.entries)
-          Padding(
-            padding: const EdgeInsets.only(right: Space.xs),
-            child: Semantics(
+    child: Container(
+      margin: const EdgeInsets.only(bottom: Space.sm),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Theme.of(context).extension<ToneColors>()!.secondaryBackground,
+        borderRadius: BorderRadius.circular(Corners.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final entry in choices.entries)
+            Semantics(
               selected: entry.key == selection,
               child: TextButton(
                 style: TextButton.styleFrom(
                   backgroundColor: entry.key == selection
-                      ? Theme.of(context).extension<ToneColors>()!.raised
-                      : null,
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.transparent,
+                  foregroundColor: entry.key == selection
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md,
+                    vertical: Space.sm,
+                  ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Corners.small),
+                    borderRadius: BorderRadius.circular(Corners.pill),
                   ),
                 ),
                 onPressed: () => choose(entry.key),
                 child: Text(entry.value),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -206,7 +220,9 @@ class _Measurements extends ConsumerWidget {
       loading: () => const ToneLoading(),
       error: (_, _) => EmptyState(l10n.couldNotLoad),
       data: (rows) {
-        final points = _points(rows);
+        final points = _points(
+          kDebugMode && rows.isEmpty ? _previewMeasurements() : rows,
+        );
         if (points.isEmpty) {
           return ListView(children: [EmptyState(l10n.noMeasurements)]);
         }
@@ -422,11 +438,13 @@ class _Training extends ConsumerWidget {
       error: (_, _) => EmptyState(l10n.couldNotLoad),
       data: (data) {
         final today = CalendarDate.fromLocal(DateTime.now());
-        final entries = data
-            .where(
-              (d) => range.includes(CalendarDate.parse(d.session.date), today),
-            )
-            .toList();
+        final entries =
+            (kDebugMode && data.isEmpty ? _previewTrainingHistory() : data)
+                .where(
+                  (d) =>
+                      range.includes(CalendarDate.parse(d.session.date), today),
+                )
+                .toList();
         if (entries.isEmpty) {
           return ListView(children: [EmptyState(l10n.noWorkouts)]);
         }
@@ -551,13 +569,82 @@ class _Training extends ConsumerWidget {
                 '${CalendarDate.parse(entry.session.date).format(dates)} · ${statusLabel(l10n, entry.session.status)}',
               ),
               trailing: Text(l10n.completedSets(entry.done, entry.planned)),
-              onTap: () => openWorkout(context, entry.day.id),
+              onTap: entry.day.programId == 'preview'
+                  ? null
+                  : () => openWorkout(context, entry.day.id),
             );
           },
         );
       },
     );
   }
+}
+
+/// Keeps the Progress screen useful in debug builds before a local workout
+/// history exists. This never writes to the database and is absent from
+/// release builds.
+List<MeasurementEntry> _previewMeasurements() {
+  final today = CalendarDate.fromLocal(DateTime.now());
+  final now = DateTime.now().toUtc();
+  return [
+    for (var index = 0; index < 52; index++)
+      (
+        record: MeasurementRecord(
+          id: 'preview-measurement-$index',
+          date: today.add(-7 * (51 - index)).iso,
+          notes: index % 9 == 0 ? 'Training block check-in' : null,
+          updatedAt: now,
+          deleted: false,
+        ),
+        values: {
+          Metric.weight: 84 - (index * 0.07) + math.sin(index / 3) * 0.35,
+          Metric.height: 178,
+          Metric.waist: 91 - (index * 0.08) + math.sin(index / 4) * 0.25,
+        },
+      ),
+  ];
+}
+
+List<TrainingDay> _previewTrainingHistory() {
+  final today = CalendarDate.fromLocal(DateTime.now());
+  final now = DateTime.now().toUtc();
+  return [
+    for (var index = 0; index < 52; index++)
+      _previewTrainingDay(index, today, now),
+  ];
+}
+
+TrainingDay _previewTrainingDay(int index, CalendarDate today, DateTime now) {
+  final planned = 10 + index % 4;
+  final done = index % 5 == 0 ? planned - 3 : planned;
+  final date = today.add(-index * 7);
+  final dayId = 'preview-day-$index';
+  final status = done == planned
+      ? SessionStatus.completed
+      : SessionStatus.partial;
+  return (
+    session: WorkoutSession(
+      dayId: dayId,
+      date: date.iso,
+      status: status,
+      position: 1,
+      updatedAt: now,
+    ),
+    day: ScheduledDay(
+      id: dayId,
+      programId: 'preview',
+      sourceDate: date.iso,
+      week: 52 - index,
+      activity: switch (index % 4) {
+        0 => 'F-A',
+        1 => 'U-A',
+        2 => 'L-A',
+        _ => 'F-B',
+      },
+    ),
+    planned: planned,
+    done: done,
+  );
 }
 
 class _HistoricalSetRow extends StatelessWidget {
