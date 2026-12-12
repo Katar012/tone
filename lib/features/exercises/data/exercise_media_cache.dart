@@ -189,5 +189,11 @@ class ExerciseMediaCache {
     }
   }
 
-  void close() => _client.close();
+  void close() {
+    for (final transfer in _pending.values) {
+      if (!transfer.aborted.isCompleted) transfer.aborted.complete();
+    }
+    _pending.clear();
+    _client.close();
+  }
 }

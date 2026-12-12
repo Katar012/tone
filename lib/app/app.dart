@@ -11,7 +11,6 @@ import '../features/exercises/presentation/exercise_library.dart';
 import '../features/schedule/presentation/schedule_screen.dart';
 import '../features/settings/data/preferences.dart';
 import '../features/settings/presentation/settings_screen.dart';
-import '../features/timer/application/rest_timer.dart';
 import '../features/workout/presentation/workout_screen.dart';
 import '../l10n/app_localizations.dart';
 
@@ -71,7 +70,6 @@ class ToneApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(restTimerProvider.notifier);
     final preferences =
         ref.watch(preferencesProvider).value ?? const Preferences();
     return MaterialApp.router(

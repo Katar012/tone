@@ -118,11 +118,20 @@ class _ExerciseLibraryState extends ConsumerState<ExerciseLibrary> {
                     return EmptyState(l10n.noExerciseResults);
                   }
                   return ListView.builder(
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(320),
                     itemCount: matches.length,
                     itemBuilder: (context, index) {
                       final exercise = matches[index];
+                      final name = exercise.text(locale).name;
                       return ListTile(
-                        title: Text(exercise.text(locale).name),
+                        key: ValueKey(exercise.key),
+                        leading: exercise.image == null
+                            ? null
+                            : ExerciseThumbnail(
+                                exercise.image,
+                                semanticLabel: name,
+                              ),
+                        title: Text(name),
                         subtitle: Text(
                           categories[exercise.category] ?? l10n.exerciseLibrary,
                         ),

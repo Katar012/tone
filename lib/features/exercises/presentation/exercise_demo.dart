@@ -65,6 +65,120 @@ class WgerDemo extends StatelessWidget {
   }
 }
 
+class ExerciseThumbnail extends ConsumerStatefulWidget {
+  const ExerciseThumbnail(
+    this.media, {
+    required this.semanticLabel,
+    this.size = 56,
+    super.key,
+  });
+
+  final WgerMedia? media;
+  final String semanticLabel;
+  final double size;
+
+  @override
+  ConsumerState<ExerciseThumbnail> createState() => _ExerciseThumbnailState();
+}
+
+class _ExerciseThumbnailState extends ConsumerState<ExerciseThumbnail> {
+  DownloadLease? download;
+  File? image;
+  bool unavailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.media != null && remoteExerciseMediaEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_load());
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    download?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final media = widget.media;
+    if (media == null || !remoteExerciseMediaEnabled) return;
+    final task = ref.read(exerciseMediaCacheProvider).get(media);
+    setState(() {
+      download = task;
+      unavailable = false;
+    });
+    try {
+      final file = await task.file;
+      if (!mounted || !identical(download, task)) return;
+      setState(() {
+        image = file;
+        download = null;
+      });
+    } on Exception {
+      if (mounted && identical(download, task)) {
+        setState(() {
+          download = null;
+          unavailable = true;
+        });
+      }
+    } finally {
+      task.cancel();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final image = this.image;
+    final task = download;
+    final side = widget.size;
+    final pixels = (side * MediaQuery.devicePixelRatioOf(context)).round();
+    return SizedBox(
+      width: side,
+      height: side,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Corners.small),
+        child: image == null
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.extension<ToneColors>()!.secondaryBackground,
+                ),
+                child: task != null
+                    ? const Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : Icon(
+                        unavailable
+                            ? Icons.image_not_supported_outlined
+                            : Icons.image_outlined,
+                        size: 22,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+              )
+            : Image.file(
+                image,
+                fit: BoxFit.cover,
+                cacheWidth: pixels,
+                cacheHeight: pixels,
+                filterQuality: FilterQuality.low,
+                semanticLabel: widget.semanticLabel,
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.image_not_supported_outlined,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 class _MediaDemo extends ConsumerStatefulWidget {
   const _MediaDemo(this.media, {this.fallback});
   final WgerMedia media;

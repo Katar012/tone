@@ -215,5 +215,8 @@
   "couldNotLoad": "No se pudieron cargar los datos locales.",
   "couldNotSave": "No se pudieron guardar los cambios.",
   "couldNotOpen": "No se pudo abrir la referencia.",
-  "loading": "Cargando"
+  "loading": "Cargando",
+  "personalization": "Personalización",
+  "plan": "Plan de entrenamiento",
+  "exerciseMedia": "Imágenes de ejercicios"
 }

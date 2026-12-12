@@ -56,6 +56,51 @@ class InsetList extends StatelessWidget {
   );
 }
 
+class SettingsSection extends StatelessWidget {
+  const SettingsSection({
+    required this.title,
+    required this.children,
+    super.key,
+  });
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Theme.of(context).extension<ToneColors>()!;
+    return Container(
+      margin: const EdgeInsets.only(bottom: Space.lg),
+      child: Material(
+        color: tone.raised,
+        borderRadius: BorderRadius.circular(Corners.medium),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.sm,
+            Space.md,
+            Space.sm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              ...children,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState(this.message, {super.key});
   final String message;

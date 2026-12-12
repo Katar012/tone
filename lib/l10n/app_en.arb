@@ -234,5 +234,8 @@
   "couldNotLoad": "Could not load local data.",
   "couldNotSave": "Could not save your changes.",
   "couldNotOpen": "Could not open the reference.",
-  "loading": "Loading"
+  "loading": "Loading",
+  "personalization": "Personalization",
+  "plan": "Training plan",
+  "exerciseMedia": "Exercise images"
 }

@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../design_system/components/feedback.dart';
-import '../../../design_system/theme/tone_theme.dart';
+import '../../../design_system/components/screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../schedule/domain/calendar_date.dart';
 import '../../timer/application/rest_timer.dart';
@@ -34,11 +34,9 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SettingsSection(
+      title: l10n.backup,
       children: [
-        const SizedBox(height: Space.xl),
-        Text(l10n.backup, style: Theme.of(context).textTheme.titleMedium),
         if (busy) const LinearProgressIndicator(),
         ListTile(
           title: Text(l10n.exportBackup),
