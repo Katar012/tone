@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
@@ -19,28 +18,11 @@ class ExerciseDemo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     if (exerciseId.startsWith('wger-')) {
       final exercise = ref.watch(wgerCatalogProvider).value?[exerciseId];
       return exercise == null ? const SizedBox.shrink() : WgerDemo(exercise);
     }
     return switch (exerciseMedia[exerciseId]) {
-      LocalExerciseIllustration(:final asset) => Padding(
-        padding: const EdgeInsets.only(top: Space.lg),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: ToneColors.dark.secondaryBackground,
-            borderRadius: BorderRadius.circular(Corners.medium),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(Space.md),
-            child: SvgPicture.asset(
-              asset,
-              semanticsLabel: l10n.positionReference,
-            ),
-          ),
-        ),
-      ),
       final VerifiedExerciseVideo video when remoteExerciseMediaEnabled =>
         _MediaDemo(video.resource),
       _ => const SizedBox.shrink(),

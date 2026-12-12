@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -112,57 +114,110 @@ class _ToneNavigation extends StatelessWidget {
           top: false,
           child: Row(
             children: [
-              ...List.generate(labels.length, (index) {
-                final active = shell.currentIndex == index;
-                final color = active
-                    ? theme.colorScheme.onSurface
-                    : theme.colorScheme.onSurfaceVariant;
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    child: InkWell(
-                      onTap: () => shell.goBranch(index),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 56),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: Space.sm,
-                            horizontal: Space.xs,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ToneIcon(icons[index], color: color),
-                              const SizedBox(height: Space.xs),
-                              Text(
-                                labels[index],
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: color,
-                                  fontWeight: active
-                                      ? FontWeight.w700
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-              PopupMenuButton<String>(
+              for (var index = 0; index < labels.length; index++)
+                _NavigationItem(
+                  icon: icons[index],
+                  label: labels[index],
+                  selected: shell.currentIndex == index,
+                  onTap: () => shell.goBranch(index),
+                ),
+              _NavigationItem(
+                icon: 'options',
+                label: l10n.options,
                 tooltip: l10n.moreOptions,
-                icon: const Icon(Icons.more_horiz),
-                onSelected: (route) => context.push(route),
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: '/progress', child: Text(l10n.progress)),
-                  PopupMenuItem(value: '/settings', child: Text(l10n.settings)),
-                ],
+                onTap: () => unawaited(_openOptions(context, l10n)),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _openOptions(BuildContext context, AppLocalizations l10n) async {
+  final route = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.insights_outlined),
+            title: Text(l10n.progress),
+            onTap: () => Navigator.pop(sheetContext, '/progress'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.tune_outlined),
+            title: Text(l10n.settings),
+            onTap: () => Navigator.pop(sheetContext, '/settings'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (route != null && context.mounted) unawaited(context.push(route));
+}
+
+class _NavigationItem extends StatelessWidget {
+  const _NavigationItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.tooltip,
+  });
+
+  final String icon, label;
+  final bool selected;
+  final String? tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = selected
+        ? theme.colorScheme.onSurface
+        : theme.colorScheme.onSurfaceVariant;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: Tooltip(
+          message: tooltip ?? label,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 72),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: Space.sm,
+                    horizontal: Space.xs,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ToneIcon(icon, color: color),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: color,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

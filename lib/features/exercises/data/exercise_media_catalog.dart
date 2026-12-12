@@ -1,13 +1,4 @@
-sealed class ExerciseMedia {
-  const ExerciseMedia();
-}
-
-final class LocalExerciseIllustration extends ExerciseMedia {
-  const LocalExerciseIllustration(this.asset);
-  final String asset;
-}
-
-final class VerifiedExerciseVideo extends ExerciseMedia {
+final class VerifiedExerciseVideo {
   const VerifiedExerciseVideo({
     required this.exercise,
     required this.url,
@@ -69,10 +60,7 @@ const remoteExerciseMediaEnabled = bool.fromEnvironment(
   defaultValue: true,
 );
 
-const exerciseMedia = <String, ExerciseMedia>{
-  'db-floor-press': LocalExerciseIllustration(
-    'assets/exercises/floor_press.svg',
-  ),
+const exerciseMedia = <String, VerifiedExerciseVideo>{
   'db-hammer-curl': VerifiedExerciseVideo(
     exercise: 'db-hammer-curl',
     url: 'https://wger.de/media/exercise-video/272/90caa959-13da-4620-94cb-d99212158bb8.mp4',

@@ -190,45 +190,62 @@ class ScheduleScreen extends ConsumerWidget {
                   icon: const ToneIcon('plus'),
                 ),
               ),
-              const SizedBox(height: Space.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      selected.format(DateFormat.MMMMEEEEd(l10n.localeName)),
-                      style: Theme.of(context).textTheme.titleMedium,
+              ToneCard(
+                margin: const EdgeInsets.only(top: Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selected.format(
+                              DateFormat.MMMMEEEEd(l10n.localeName),
+                            ),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l10n.editDateTag,
+                          onPressed: () => _editTag(
+                            context,
+                            ref,
+                            selected,
+                            tags[selected.iso],
+                          ),
+                          icon: const Icon(Icons.label_outline),
+                        ),
+                      ],
                     ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.editDateTag,
-                    onPressed: () =>
-                        _editTag(context, ref, selected, tags[selected.iso]),
-                    icon: const Icon(Icons.label_outline),
-                  ),
-                ],
+                    if (tags[selected.iso] case final label?)
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    if (range.hasError) EmptyState(l10n.couldNotLoad),
+                    for (final entry in selectedEntries)
+                      if (entry.day.activity != 'Rest')
+                        _DaySummary(entry: entry, tag: tags[selected.iso]),
+                    if (!program.imported && selectedEntries.isEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => context.push('/settings'),
+                          child: Text(l10n.importDefaultPlan),
+                        ),
+                      ),
+                    if (program.imported &&
+                        selected.compareTo(program.start) < 0)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => select(program.start),
+                          child: Text(l10n.jumpToStart),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              if (tags[selected.iso] case final label?)
-                Text(label, style: Theme.of(context).textTheme.labelLarge),
-              if (range.hasError) EmptyState(l10n.couldNotLoad),
-              for (final entry in selectedEntries)
-                if (entry.day.activity != 'Rest')
-                  _DaySummary(entry: entry, tag: tags[selected.iso]),
-              if (!program.imported && selectedEntries.isEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => context.push('/settings'),
-                    child: Text(l10n.importDefaultPlan),
-                  ),
-                ),
-              if (program.imported && selected.compareTo(program.start) < 0)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => select(program.start),
-                    child: Text(l10n.jumpToStart),
-                  ),
-                ),
             ],
           );
         },

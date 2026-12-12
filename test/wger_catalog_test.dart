@@ -15,7 +15,14 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final catalog = await container.read(wgerCatalogProvider.future);
-      expect(catalog.length, greaterThan(900));
+      expect(catalog.length, greaterThan(200));
+      expect(catalog.length, lessThan(300));
+      expect(
+        catalog.values.every(
+          (entry) => entry.image != null || entry.video != null,
+        ),
+        isTrue,
+      );
       final exercise = catalog.values.singleWhere(
         (entry) => entry.text('en').name.toLowerCase() == 'hammer curls',
       );

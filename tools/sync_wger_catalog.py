@@ -71,7 +71,12 @@ def main():
     exercises = {row["id"]: row for page in pages for row in page["results"]}
     if len(exercises) != first["count"]:
         raise ValueError("wger changed during pagination; retry the snapshot")
-    entries = [result for key in sorted(exercises) if (result := entry(exercises[key]))]
+    entries = [
+        result
+        for key in sorted(exercises)
+        if (result := entry(exercises[key]))
+        and (result["image"] or result["video"])
+    ]
     output = Path("assets/exercises/wger.v1.json")
     output.write_text(json.dumps(dict(version=1, total=first["count"], entries=entries),
                                  ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

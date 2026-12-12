@@ -74,13 +74,10 @@ Map<String, WgerExercise> _decode(String raw) {
       {'id': final int id} => id,
       _ => throw FormatException('Invalid wger category for exercise $id'),
     };
-    final exercise = WgerExercise(
-      id,
-      category,
-      names,
-      media('image'),
-      media('video'),
-    );
+    final image = media('image');
+    final video = media('video');
+    if (image == null && video == null) continue;
+    final exercise = WgerExercise(id, category, names, image, video);
     exercises[exercise.key] = exercise;
   }
   return exercises;

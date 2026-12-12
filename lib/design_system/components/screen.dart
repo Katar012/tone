@@ -56,6 +56,36 @@ class InsetList extends StatelessWidget {
   );
 }
 
+class ToneCard extends StatelessWidget {
+  const ToneCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.md),
+    this.margin = EdgeInsets.zero,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding, margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Theme.of(context).extension<ToneColors>()!;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(Corners.medium),
+      side: BorderSide(color: tone.grid),
+    );
+    return Container(
+      margin: margin,
+      child: Material(
+        color: tone.raised,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     required this.title,
@@ -68,34 +98,23 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = Theme.of(context).extension<ToneColors>()!;
-    return Container(
+    return ToneCard(
       margin: const EdgeInsets.only(bottom: Space.lg),
-      child: Material(
-        color: tone.raised,
-        borderRadius: BorderRadius.circular(Corners.medium),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.md,
-            Space.sm,
-            Space.md,
-            Space.sm,
+      padding: const EdgeInsets.fromLTRB(
+        Space.md,
+        Space.sm,
+        Space.md,
+        Space.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              ...children,
-            ],
-          ),
-        ),
+          ...children,
+        ],
       ),
     );
   }

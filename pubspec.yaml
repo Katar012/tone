@@ -45,7 +45,7 @@ flutter:
   assets:
     - assets/branding/
     - assets/audio/rest_done.wav
-    - assets/exercises/
+    - assets/exercises/wger.v1.json
     - assets/icons/
     - assets/seed/
     - assets/fonts/OFL.txt
